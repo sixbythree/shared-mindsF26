@@ -1,0 +1,518 @@
+/* "How it works" page. Builds on style.css (colors, buttons, inputs) but scrolls like a normal page. */
+
+body.explainer {
+  overflow: auto;
+  line-height: 1.6;
+}
+
+.explainer-nav {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.9rem 1.5rem;
+  border-bottom: 1px solid var(--line);
+  background: rgb(247 247 247 / 88%);
+  backdrop-filter: blur(12px);
+  font-size: 0.875rem;
+}
+
+.explainer-nav a {
+  color: var(--text);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.model-status {
+  color: var(--faint);
+  font-size: 0.75rem;
+  text-align: right;
+}
+
+.model-status.ready::before {
+  content: "";
+  display: inline-block;
+  width: 0.5rem;
+  height: 0.5rem;
+  margin-right: 0.45rem;
+  background: var(--six-orange);
+}
+
+.explainer-hero,
+.chapter,
+.explainer-footer {
+  width: min(100% - 2rem, 46rem);
+  margin: 0 auto;
+}
+
+.explainer-hero {
+  padding: 4rem 0 2rem;
+}
+
+.explainer-hero h1 {
+  margin: 0.3rem 0 1rem;
+  font-size: clamp(2.5rem, 8vw, 4.5rem);
+  font-weight: 300;
+  line-height: 1;
+  letter-spacing: -0.03em;
+}
+
+.lede {
+  margin: 0;
+  font-size: 1.15rem;
+  font-weight: 300;
+}
+
+.chapter {
+  padding: 3rem 0;
+  border-top: 1px solid var(--line);
+}
+
+.chapter h2 {
+  margin: 0.3rem 0 1rem;
+  font-size: clamp(1.6rem, 4vw, 2.2rem);
+  font-weight: 300;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+
+.chapter h3 {
+  margin: 2rem 0 0.4rem;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.chapter p {
+  margin: 0 0 1rem;
+}
+
+.small {
+  font-size: 0.8rem;
+}
+
+/* 01 · Rules */
+
+.steps {
+  display: grid;
+  gap: 0.7rem;
+  margin: 0;
+  padding-left: 1.3rem;
+}
+
+.points-explainer,
+.resolution-demo {
+  margin-top: 2rem;
+  padding: 1.25rem 1.4rem;
+  border: 1px solid var(--line);
+  border-radius: 1.25rem;
+  background: #ffffff;
+}
+
+.points-explainer h3,
+.resolution-demo h3 {
+  margin-top: 0;
+}
+
+.points-table {
+  display: grid;
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.points-row {
+  display: grid;
+  grid-template-columns: 1.2fr repeat(3, 1fr);
+  padding: 0.35rem 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.points-row.head {
+  color: var(--faint);
+  font-size: 0.7rem;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.points-row span + span {
+  text-align: right;
+}
+
+#points-rows .points-row span:nth-child(2) {
+  color: var(--six-orange);
+  font-weight: 600;
+}
+
+.resolution-facts {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.6rem;
+  margin: 1rem 0;
+}
+
+.resolution-facts div {
+  display: grid;
+  gap: 0.1rem;
+  padding: 0.6rem 0.9rem;
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+}
+
+.resolution-facts strong {
+  font-size: 1.4rem;
+  font-weight: 300;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 02 · Pipeline: a vertical line with a stop for each step. */
+
+.pipeline {
+  display: grid;
+  gap: 0;
+  margin: 1.5rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pipeline li {
+  position: relative;
+  min-width: 0; /* lets the long code lines scroll instead of widening the page */
+  padding: 0 0 1.75rem 1.75rem;
+  border-left: 2px solid var(--line);
+}
+
+.pipeline li:last-child {
+  border-left-color: transparent;
+}
+
+.pipeline li::before {
+  content: "";
+  position: absolute;
+  top: 0.3rem;
+  left: -0.45rem;
+  width: 0.8rem;
+  height: 0.8rem;
+  background: var(--clue, var(--text));
+}
+
+.pipeline li:nth-child(4n + 1) { --clue: var(--six-orange); }
+.pipeline li:nth-child(4n + 2) { --clue: var(--six-magenta); }
+.pipeline li:nth-child(4n + 3) { --clue: var(--six-blue); }
+.pipeline li:nth-child(4n + 4) { --clue: var(--six-violet); }
+
+.pipeline h3 {
+  margin: 0.4rem 0 0.25rem;
+}
+
+.pipeline p {
+  margin-bottom: 0.5rem;
+}
+
+.pipe-tag {
+  color: var(--clue);
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.pipeline code {
+  display: inline-block;
+  max-width: 100%;
+  padding: 0.3rem 0.7rem;
+  overflow-x: auto;
+  border-radius: 0.5rem;
+  background: #ffffff;
+  border: 1px solid var(--line);
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+
+/* Demo forms */
+
+.demo-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 1rem 0;
+}
+
+.demo-row input {
+  flex: 1 1 10rem;
+  width: auto;
+  background: #ffffff;
+}
+
+.demo-row input.short {
+  flex: 0 1 9rem;
+}
+
+/* 03 · Embeddings */
+
+.swatch {
+  display: inline-block;
+  width: 0.75em;
+  height: 0.75em;
+  vertical-align: -0.05em;
+}
+
+.swatch.pos { background: var(--six-orange); }
+.swatch.neg { background: var(--six-blue); }
+
+.vector-grid {
+  display: grid;
+  grid-template-columns: repeat(32, 1fr);
+  gap: 2px;
+  padding: 0.6rem;
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  background: #ffffff;
+}
+
+.vector-grid span {
+  aspect-ratio: 1;
+  border-radius: 1px;
+  background: var(--line);
+}
+
+.vector-grid.small {
+  gap: 1px;
+  padding: 0.4rem;
+}
+
+.vector-numbers {
+  margin-top: 0.5rem;
+  font-size: 0.78rem;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.compare {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+}
+
+.compare .hud-label {
+  display: block;
+  margin-bottom: 0.3rem;
+}
+
+.similarity-meter {
+  margin-top: 1rem;
+}
+
+.meter-track {
+  height: 0.6rem;
+  border-radius: 999px;
+  background: var(--line);
+  overflow: hidden;
+}
+
+.meter-fill {
+  width: 0;
+  height: 100%;
+  background: var(--six-orange);
+  transition: width 0.6s var(--ease);
+}
+
+.similarity-meter p {
+  margin: 0.5rem 0 0;
+}
+
+.similarity-meter strong {
+  font-size: 1.6rem;
+  font-weight: 300;
+  font-variant-numeric: tabular-nums;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-top: 0.8rem;
+}
+
+.chip {
+  padding: 0.35rem 0.85rem;
+  font-size: 0.8rem;
+  background: #ffffff;
+}
+
+/* 04 · Meaning map */
+
+.map-wrap {
+  border: 1px solid var(--line);
+  border-radius: 1.25rem;
+  background: #ffffff;
+  overflow: hidden;
+}
+
+.meaning-map {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.map-point {
+  transition: transform 0.8s var(--ease);
+}
+
+.map-point circle {
+  fill: var(--clue);
+}
+
+.map-point text {
+  fill: var(--text);
+  font-size: 14px;
+  font-weight: 300;
+}
+
+.map-point.yours circle {
+  fill: var(--text);
+  stroke: #ffffff;
+  stroke-width: 2;
+}
+
+.map-point.yours text {
+  font-weight: 600;
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1rem;
+  margin: 0.8rem 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.legend li::before {
+  content: "";
+  display: inline-block;
+  width: 0.6rem;
+  height: 0.6rem;
+  margin-right: 0.4rem;
+  border-radius: 50%;
+  background: var(--clue, var(--text));
+}
+
+/* 05 · Board demo */
+
+.board-demo {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr);
+  gap: 1.25rem;
+  align-items: center;
+}
+
+.similarity-bars {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.82rem;
+}
+
+.similarity-bars li {
+  display: grid;
+  grid-template-columns: 4.5rem 1fr 2.4rem;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.bar-word {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bar-track {
+  height: 0.5rem;
+  border-radius: 999px;
+  background: var(--line);
+  overflow: hidden;
+}
+
+.bar-fill {
+  display: block;
+  height: 100%;
+  background: var(--six-orange);
+}
+
+.bar-value {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.mini-board {
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--line);
+  border-radius: 1.25rem;
+  background: var(--six-white);
+}
+
+.mini-board .ring {
+  fill: none;
+  stroke: var(--line);
+}
+
+.mini-board .board-center rect {
+  fill: var(--text);
+}
+
+.mini-board .board-center text {
+  fill: #ffffff;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.mini-board .board-guess {
+  fill: var(--text);
+  font-weight: 300;
+}
+
+.explainer-footer {
+  padding: 2rem 0 5rem;
+  border-top: 1px solid var(--line);
+}
+
+.button-link {
+  display: inline-block;
+  padding: 0.8rem 1.6rem;
+  border-radius: 999px;
+  background: var(--text);
+  color: #ffffff;
+  font-size: 0.875rem;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+@media (max-width: 640px) {
+  .explainer-nav {
+    padding: 0.75rem 1rem;
+  }
+
+  .board-demo,
+  .compare {
+    grid-template-columns: 1fr;
+  }
+
+  .vector-grid {
+    grid-template-columns: repeat(24, 1fr);
+  }
+
+  .points-explainer,
+  .resolution-demo {
+    padding: 1rem;
+  }
+}

@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Textual charades: describe a secret word without saying it and watch a machine guess through embeddings.">
+  <title>Textual Charades — Shared Minds</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js" defer></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js" defer></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js" defer></script>
+  <!-- Shares the Firebase config with the Shared Minds version (same project). -->
+  <script src="../a06_textual_charades/firebase-config.js" defer></script>
+  <script src="words.js" defer></script>
+  <script src="script.js" defer></script>
+</head>
+<body>
+  <div id="board" class="board" aria-label="Guess map: closer to the center means closer in meaning to the secret word">
+    <div class="rings" aria-hidden="true"><span></span><span></span><span></span><i class="ripple"></i><i class="ripple"></i><i class="ripple"></i></div>
+    <p class="board-legend" aria-hidden="true">closer to the center = closer in meaning</p>
+    <div id="target-marker" class="target-marker">?</div>
+    <div id="points-pop" class="points-pop" aria-hidden="true"></div>
+  </div>
+
+  <header class="hud">
+    <a class="back-link" href="https://www.six-hq.com/itp/semester-3/a2z/07-final-proposal">&larr; Back to the post</a>
+    <div class="hud-card">
+      <span class="hud-label">Secret word</span>
+      <strong id="target-word" class="target-word">—</strong>
+    </div>
+    <div class="hud-card">
+      <span class="hud-label">Time</span>
+      <strong id="timer" class="hud-value">:90</strong>
+    </div>
+    <div class="hud-card worth-card" title="Points you get if the machine says the word after your next clue">
+      <span class="hud-label">Next clue wins</span>
+      <strong class="hud-value"><span id="worth">—</span> <small id="worth-detail" class="worth-detail"></small></strong>
+    </div>
+    <div class="hud-card">
+      <span class="hud-label">Score</span>
+      <strong id="score" class="hud-value">0</strong>
+    </div>
+    <!-- Extras live behind a menu so the screen stays about the current word. -->
+    <div class="menu">
+      <button id="menu-button" class="hud-button secondary" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="menu-list">Menu</button>
+      <div id="menu-list" class="menu-list" hidden>
+        <button type="button" data-action="tutorial">Tutorial</button>
+        <button type="button" data-action="rounds">Recent rounds</button>
+        <a href="how-it-works.html" target="_blank" rel="noopener">How it works &nearr;</a>
+      </div>
+    </div>
+    <button id="players-toggle" class="players-toggle secondary" type="button" aria-controls="side-panel" aria-expanded="false">Players</button>
+  </header>
+
+  <aside id="side-panel" class="side-panel">
+    <button id="players-close" class="players-close secondary" type="button" aria-label="Hide players">&times;</button>
+    <section>
+      <h2>Players</h2>
+      <ol id="leaderboard" class="leaderboard"><li class="muted">Loading…</li></ol>
+    </section>
+  </aside>
+
+  <aside id="rounds-panel" class="drawer" aria-label="Recent rounds" hidden>
+    <button id="rounds-close" class="drawer-close secondary" type="button" aria-label="Hide recent rounds">&times;</button>
+    <h2>Recent rounds</h2>
+    <p class="muted small-note">The clock keeps running while this is open.</p>
+    <ul id="round-feed" class="round-feed"><li class="muted">Loading…</li></ul>
+  </aside>
+
+  <form id="clue-form" class="clue-form">
+    <ol id="clue-trail" class="clue-trail" aria-label="Clues given this round"></ol>
+    <p id="hint" class="hint" aria-live="polite" hidden></p>
+    <div class="clue-row">
+      <button id="hint-button" type="button" class="secondary" disabled title="Get a hint for this word">Hint</button>
+      <label class="visually-hidden" for="clue">Your clue</label>
+      <input id="clue" name="clue" maxlength="40" autocomplete="off" placeholder="Describe it without saying it…" disabled>
+      <button id="clue-button" type="submit" disabled>Enter</button>
+      <button id="skip-button" type="button" class="secondary" disabled>Skip</button>
+    </div>
+    <div class="resolution-row">
+      <label for="resolution">Resolution</label>
+      <input id="resolution" type="range" min="1" max="10" value="5">
+      <output id="resolution-value" for="resolution">5</output>
+      <span class="muted" id="resolution-note"></span>
+    </div>
+    <p id="status" class="status" role="status" aria-live="polite"></p>
+    <p class="engine-status"></p>
+  </form>
+
+  <div id="intro" class="overlay">
+    <form id="start-form" class="overlay-card">
+      <p class="eyebrow">A2Z · Final project</p>
+      <h1>Textual<br>Charades</h1>
+      <p>You get a secret word. Type clues without saying it. The machine guesses, and every guess lands on the board by how close its <em>embedding</em> is to the secret word. Get the machine to say your word before time runs out.</p>
+      <div class="rules">
+        <p class="eyebrow">How points work</p>
+        <ul>
+          <li>A word is worth <strong>5</strong> if the machine gets it from your first clue, then <strong>1 less</strong> for each extra clue (never below 1).</li>
+          <li><strong>Lower resolution</strong> means fewer, safer guesses, so it's harder and multiplies your points: <strong>×3</strong> at 1, down to ×1 at 10. Each word uses the highest resolution you set on it.</li>
+          <li>Skipping scores 0. The <strong>Next clue wins</strong> box always shows what you'd get right now.</li>
+        </ul>
+      </div>
+      <p class="engine-status"></p>
+      <p><a class="text-link" href="how-it-works.html">How it works, with live embedding demos &rarr;</a></p>
+      <div id="signed-out" class="auth-section">
+        <button id="sign-in-button" type="button">Sign in with Google</button>
+      </div>
+      <div id="signed-in" class="auth-section" hidden>
+        <p>Playing as <strong id="playing-as"></strong></p>
+        <div class="auth-actions">
+          <button type="submit">Start playing</button>
+          <button id="sign-out-button" type="button" class="secondary">Sign out</button>
+        </div>
+      </div>
+      <p id="auth-status" class="auth-status muted" role="status" aria-live="polite"></p>
+    </form>
+  </div>
+
+  <!-- Guided tour: dims the screen except one part of the game and explains it. -->
+  <div id="tutorial" class="tutorial" hidden>
+    <div id="tutorial-spotlight" class="tutorial-spotlight" aria-hidden="true"></div>
+    <div id="tutorial-card" class="tutorial-card" role="dialog" aria-modal="true" aria-labelledby="tutorial-title">
+      <p id="tutorial-step" class="eyebrow">1 of 6</p>
+      <h2 id="tutorial-title"></h2>
+      <p id="tutorial-text"></p>
+      <div class="tutorial-actions">
+        <button id="tutorial-skip" type="button" class="link-button">Skip tutorial</button>
+        <button id="tutorial-back" type="button" class="secondary">Back</button>
+        <button id="tutorial-next" type="button">Next</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="game-over" class="overlay" hidden>
+    <div class="overlay-card">
+      <p class="eyebrow">Time's up</p>
+      <h1 id="final-score">0 points</h1>
+      <p id="final-detail" class="muted"></p>
+      <button id="again-button" type="button">Play again</button>
+      <a class="text-link" href="how-it-works.html">How does the machine decide? &rarr;</a>
+    </div>
+  </div>
+</body>
+</html>

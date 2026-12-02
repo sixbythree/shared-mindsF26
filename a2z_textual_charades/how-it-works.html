@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="How Textual Charades works: the rules, what happens to a clue, and live visualizations of word embeddings.">
+  <title>How Textual Charades Works</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="how-it-works.css">
+  <script src="how-it-works.js" defer></script>
+</head>
+<body class="explainer">
+  <nav class="explainer-nav">
+    <a href="index.html">&larr; Play</a>
+    <span id="model-status" class="model-status">Loading the embedding model…</span>
+  </nav>
+
+  <header class="explainer-hero">
+    <p class="eyebrow">Textual Charades</p>
+    <h1>How it works</h1>
+    <p class="lede">You describe a secret word without saying it. A language model guesses. Then a second model turns every guess into numbers, so the game can measure how close each guess is to your word. That's what the board shows.</p>
+  </header>
+
+  <!-- 1. Rules -->
+  <section class="chapter">
+    <p class="eyebrow">01 · The game</p>
+    <h2>Make the machine say your word</h2>
+    <ol class="steps">
+      <li><strong>You get a secret word</strong>, like <em>penguin</em>. You have 90 seconds for as many words as you can.</li>
+      <li><strong>Type a clue</strong> without saying the word or part of it, and not in another language either.</li>
+      <li><strong>The machine guesses.</strong> Its guesses land on the board: the closer to the center, the closer in meaning to your word.</li>
+      <li><strong>Steer it.</strong> Use the board to see whether you're getting warmer, then give another clue. You get up to 8 clues per word.</li>
+      <li><strong>Win the word</strong> when one of the guesses is your word. Stuck? Skip it to get a new one (0 points).</li>
+    </ol>
+
+    <div class="points-explainer">
+      <div>
+        <h3>Points</h3>
+        <p>A word is worth <strong>5</strong> if the machine gets it from your first clue, and <strong>1 less</strong> for each extra clue (never below 1). Then the resolution multiplier is applied.</p>
+      </div>
+      <div class="points-table" role="table" aria-label="Points by clues used and resolution">
+        <div role="row" class="points-row head"><span role="columnheader">Clues used</span><span role="columnheader">Res 1 (×3)</span><span role="columnheader">Res 5 (×2.1)</span><span role="columnheader">Res 10 (×1)</span></div>
+        <div id="points-rows"></div>
+      </div>
+    </div>
+
+    <div class="resolution-demo">
+      <h3>Resolution</h3>
+      <p>Resolution controls how many guesses come back and how freely the model wanders. Low resolution is harder (fewer, more predictable guesses), so it pays more. Each word uses the highest resolution you set on it.</p>
+      <div class="resolution-row">
+        <label for="demo-resolution">Resolution</label>
+        <input id="demo-resolution" type="range" min="1" max="10" value="3">
+        <output id="demo-resolution-value">3</output>
+      </div>
+      <div class="resolution-facts">
+        <div><span class="hud-label">Guesses</span><strong id="demo-count">9</strong></div>
+        <div><span class="hud-label">Temperature</span><strong id="demo-temp">0.56</strong></div>
+        <div><span class="hud-label">Multiplier</span><strong id="demo-mult">×2.6</strong></div>
+      </div>
+      <p class="muted small">Temperature is how much randomness the language model is allowed. At 0 it always picks its most likely answer; higher values let less likely words through.</p>
+    </div>
+  </section>
+
+  <!-- 2. Pipeline -->
+  <section class="chapter">
+    <p class="eyebrow">02 · One clue, step by step</p>
+    <h2>What happens when you press Clue</h2>
+    <p>Say the secret word is <em>cat</em> and you type <em>purrs</em>.</p>
+    <ol class="pipeline">
+      <li>
+        <span class="pipe-tag" data-clue="0">Rule check</span>
+        <h3>Did you say the word?</h3>
+        <p>A regular expression splits your clue into words and checks none of them is <em>cat</em> or contains it. Plurals count too (<em>cats</em>).</p>
+        <code>"purrs" → ok</code>
+      </li>
+      <li>
+        <span class="pipe-tag" data-clue="1">Language model</span>
+        <h3>Did you say it in another language?</h3>
+        <p>The clue is translated to English and checked again, so <em>gatto</em> or <em>neko</em> don't sneak through.</p>
+        <code>"purrs" → "purrs" → ok</code>
+      </li>
+      <li>
+        <span class="pipe-tag" data-clue="2">Language model</span>
+        <h3>The guesser</h3>
+        <p>All your clues so far go to the guesser with a prompt asking for single-word guesses as a list. It runs on this computer with Ollama (<em>gemma4</em>) when it can, otherwise in the cloud (<em>gpt-4o-mini</em>).</p>
+        <code>["cat", "kitten", "feline", "pet", "tiger", …]</code>
+      </li>
+      <li>
+        <span class="pipe-tag" data-clue="3">Embedding model</span>
+        <h3>Turn words into numbers</h3>
+        <p>Each guess and the secret word become a list of 384 numbers: an <em>embedding</em>. This model runs inside your browser.</p>
+        <code id="pipe-vector">cat → [ …384 numbers ]</code>
+      </li>
+      <li>
+        <span class="pipe-tag" data-clue="0">Math</span>
+        <h3>Measure closeness</h3>
+        <p><em>Cosine similarity</em> compares two embeddings: 1 means they point the same way (same meaning), around 0 means unrelated.</p>
+        <code id="pipe-similarity">kitten · pet · tiger · pizza</code>
+      </li>
+      <li>
+        <span class="pipe-tag" data-clue="1">Board</span>
+        <h3>Place the guesses</h3>
+        <p>More similar guesses sit closer to the center and are drawn bigger. If a guess <em>is</em> your word, you win the points.</p>
+        <code>"cat" is a guess after 1 clue at resolution 3 → 5 × 2.6 = +13</code>
+      </li>
+    </ol>
+  </section>
+
+  <!-- 3. What is an embedding -->
+  <section class="chapter">
+    <p class="eyebrow">03 · Embeddings</p>
+    <h2>A word as 384 numbers</h2>
+    <p>The embedding model has read huge amounts of text and learned to give each word a position in a 384-dimensional space. Words used in similar ways end up with similar numbers. Each square below is one of those numbers: <span class="swatch pos"></span> positive, <span class="swatch neg"></span> negative, stronger color = bigger.</p>
+
+    <form id="vector-form" class="demo-row">
+      <label class="visually-hidden" for="vector-word">Word</label>
+      <input id="vector-word" value="cat" maxlength="30" autocomplete="off">
+      <button type="submit">Embed</button>
+    </form>
+    <div id="vector-grid" class="vector-grid" aria-label="Embedding as colored squares"></div>
+    <p id="vector-numbers" class="vector-numbers muted"></p>
+
+    <h3>Compare two words</h3>
+    <p>Two words with similar meanings have similar patterns. Cosine similarity turns "how alike are these patterns" into one number.</p>
+    <form id="compare-form" class="demo-row">
+      <label class="visually-hidden" for="compare-a">First word</label>
+      <input id="compare-a" value="cat" maxlength="30" autocomplete="off">
+      <label class="visually-hidden" for="compare-b">Second word</label>
+      <input id="compare-b" value="kitten" maxlength="30" autocomplete="off">
+      <button type="submit">Compare</button>
+    </form>
+    <div class="compare">
+      <div><span id="compare-a-label" class="hud-label">cat</span><div id="compare-a-grid" class="vector-grid small"></div></div>
+      <div><span id="compare-b-label" class="hud-label">kitten</span><div id="compare-b-grid" class="vector-grid small"></div></div>
+    </div>
+    <div class="similarity-meter">
+      <div class="meter-track"><div id="similarity-fill" class="meter-fill"></div></div>
+      <p><strong id="similarity-value">—</strong> <span id="similarity-words" class="muted"></span></p>
+    </div>
+    <div class="chips" id="compare-presets" aria-label="Try these pairs"></div>
+    <p class="muted small">Try <em>hot / cold</em>: opposites often score high, because they show up in the same kinds of sentences. The model learns how words are <em>used</em>, not what they mean. That's a useful trick for clues.</p>
+  </section>
+
+  <!-- 4. Meaning map -->
+  <section class="chapter">
+    <p class="eyebrow">04 · The meaning map</p>
+    <h2>Similar words cluster together</h2>
+    <p>We can't draw 384 dimensions, so this squashes them down to the 2 directions where the words differ most (a technique called <em>PCA</em>). It's a shadow of the real space, but you can still see the neighborhoods. Add your own words and watch where they land.</p>
+    <form id="map-form" class="demo-row">
+      <label class="visually-hidden" for="map-word">Add a word</label>
+      <input id="map-word" placeholder="Add a word, like tiger or sushi" maxlength="30" autocomplete="off">
+      <button type="submit">Add</button>
+      <button id="map-reset" type="button" class="secondary">Reset</button>
+    </form>
+    <div class="map-wrap">
+      <svg id="meaning-map" class="meaning-map" role="img" aria-label="Words plotted by meaning"></svg>
+    </div>
+    <ul class="legend">
+      <li data-clue="0">animals</li>
+      <li data-clue="1">food</li>
+      <li data-clue="2">space</li>
+      <li data-clue="3">weather</li>
+      <li class="yours">your words</li>
+    </ul>
+  </section>
+
+  <!-- 5. From similarity to board -->
+  <section class="chapter">
+    <p class="eyebrow">05 · Reading the board</p>
+    <h2>From similarity to rings</h2>
+    <p>The board ranks the guesses against each other. The most similar guess goes on the inner ring and the least similar on the outer ring, everything else in between. So the board shows which guesses are <em>relatively</em> warm, even when they're all far off. Hover a word in the game to see its exact similarity.</p>
+    <form id="board-form" class="demo-row">
+      <label class="visually-hidden" for="board-secret">Secret word</label>
+      <input id="board-secret" value="penguin" maxlength="30" autocomplete="off" class="short">
+      <label class="visually-hidden" for="board-guesses">Guesses</label>
+      <input id="board-guesses" value="bird, ice, tuxedo, ocean, fish, eagle, chair, pizza" autocomplete="off">
+      <button type="submit">Place</button>
+    </form>
+    <div class="board-demo">
+      <ol id="similarity-bars" class="similarity-bars"></ol>
+      <svg id="mini-board" class="mini-board" viewBox="-200 -170 400 340" role="img" aria-label="Guesses placed by similarity"></svg>
+    </div>
+  </section>
+
+  <footer class="explainer-footer">
+    <a class="button-link" href="index.html">Play Textual Charades</a>
+  </footer>
+</body>
+</html>
