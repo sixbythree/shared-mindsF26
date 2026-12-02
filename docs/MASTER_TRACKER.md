@@ -110,7 +110,10 @@
   - [x] User tried it locally (Chrome); vertical-text bug from the zero-width wall layer found and fixed
   - [ ] Decide on the GIPHY key: commit it (allow in `.gitleaksignore`) or keep it local — `giphy-config.js` is uncommitted, so GIFs don't work on the live site yet
   - [ ] Record audio on a phone; try pinch zoom on touch
-  - [ ] Portfolio post
+  - [x] Portfolio post: six-hq.com/itp/semester-3/shared-minds/12-one-wall (portfolio `content/itp/semester-3/shared-minds/12-one-wall.md`): brief from Notion, the sprint statement, three upright sketches, five mockups, what it does, how it works, what's hand-waved, thumb, `live:` link; old `12-proof-of-concept` URL redirects
+  - [x] First people's posts (15 posts, 6 comments, saved in the user's browser at `[::]:8003`) exported and backed up to `backup/sixbythree/shared-mindsF26/one-wall/2026-12-02-posts.json` (kept out of the public repo)
+  - [ ] Load those 15 posts onto the shared wall once the rules are deployed
+  - [ ] Screenshots of the built wall for the portfolio post
 
 ## In progress
 - [ ] 03 100 (A05), draft started 2026-10-26 in `a05_100/`

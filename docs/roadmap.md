@@ -2,6 +2,7 @@
 
 ## One Wall (A12, final project)
 - Deploy the `oneWallPosts` rules so responses are shared across people
+- Import the 15 posts / 6 comments from the 2026-12-02 browser backup onto the shared wall (same positions)
 - Moderation for a public wall (report/hide, or a curator queue) and a way to take down your own post
 - Curators hang new prompts (walls) without editing code
 - By meaning for pictures and recordings too (caption or transcribe, then embed)

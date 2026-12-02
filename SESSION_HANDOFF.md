@@ -31,6 +31,9 @@ Weekly assignments for the Shared Minds class, published as a static site on Git
 - Firestore rules for `oneWallPosts` (+ `comments`) and `oneWallWalls` are in `firestore.rules`, **not deployed** (deploying also switches on the undeployed Triads and Human Nature rules). The page says "Saved in this browser only" until then.
 - Testing: the user runs it with `python3 -m http.server` (from inside `a12_one_wall/`, so it's at `/`). My headless Chrome / local server attempts were blocked by the permission check; logic checked in Node (zoom, open-space search, number format, PCA).
 - `?debug` exposes `window.oneWall`.
+- Portfolio post live: https://www.six-hq.com/itp/semester-3/shared-minds/12-one-wall (source `content/itp/semester-3/shared-minds/12-one-wall.md` in the portfolio; `12-proof-of-concept` redirects). The brief's "View PDF" points at the itpima brief page because the PDF link's Firebase token trips gitleaks.
+- **Portfolio deploys by hand** (`vercel --prod` from `~/GitHub/portfolio`, uncommitted files included), not on push. That folder is on `layout-v2`; master was merged into it 2026-12-02 after a deploy from it dropped A2Z 07's update. Merge master in before any deploy.
+- People's first posts (15 posts, 6 comments) lived only in the user's browser (localStorage, origin `http://[::]:8003`); exported and saved to `~/GitHub/backup/sixbythree/shared-mindsF26/one-wall/2026-12-02-posts.json`, not committed (other people's answers). Good material for A13 Reactions.
 
 ## A09 Gray Point
 - Renamed from Black Point on 2026-11-18 (folder `a09_black_point/` → `a09_gray_point/`, live URL changed; the old URL is gone). The tone curve's "Black point"/"White point" labels keep their technical names.
