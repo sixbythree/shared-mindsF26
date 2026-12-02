@@ -1,6 +1,6 @@
 # Session Handoff — Shared Minds (NYU ITP, Fall 2026)
 
-_Last updated: 2026-11-18_
+_Last updated: 2026-12-02_
 
 ## What this repo is
 Weekly assignments for the Shared Minds class, published as a static site on GitHub Pages (`index.html` at the root links to each project). Shared backend: Firebase project `shared-mindsf26` (Firestore, rules in `firestore.rules`) and the ITP/IMA Replicate proxy (`https://itp-ima-replicate-proxy.web.app/api/create_n_get`).
@@ -16,9 +16,19 @@ Weekly assignments for the Shared Minds class, published as a static site on Git
 | 06 | `a07_spatial/` | Built 2026-10-28: Decisions (see below). Live: https://sixbythree.github.io/shared-mindsF26/a07_spatial/ |
 | 07 | `a08_human_nature/` | Built 2026-11-03: Human Nature (see below). Live: https://sixbythree.github.io/shared-mindsF26/a08_human_nature/ |
 | 09 | `a10_/` | 2026-11-18: notes only (Level). Post written; manifesto and Colab notebook still to come |
+| 12 | `a12_one_wall/` | Prototype 2026-12-02: One Wall, final project (see below). A11 skipped |
 | 08 | `a09_gray_point/` | Built 2026-11-13: Gray Point (see below). Live: https://sixbythree.github.io/shared-mindsF26/a09_gray_point/ |
 
-## A09 Gray Point (current focus)
+## A12 One Wall (current focus)
+- Final project. Name **One Wall**, tagline "One Wall at a time". From the user's MoMA x Anthropic sprint statement: instead of prompting AI, a prompt hangs on a wall like a sign and people respond with words, short audio and low-res pictures.
+- No-build page (Firebase config loaded from `../nano_banana_2/firebase-config.js`, not copied, so the secret scan stays clean): `index.html`, `style.css`, `script.js` (routing `#wall/<id>`, home, wall, composer, viewer, By meaning), `store.js` (Firestore `oneWallPosts` live listener; falls back to localStorage `one-wall-posts-v1` if it can't be read, or with `?local`), `media.js` (image shrink to 256px JPEG ≤110k chars; MediaRecorder audio ≤20s at 24kbps, 48 peaks for the squiggle), `prompts.js` (the walls: id + prompt).
+- Sketches in `sketches/` (SVG, ignored by git; drawn sideways). six-hq palette, Instrument Serif + Inter, outlines roughened with an SVG turbulence filter.
+- By meaning: `multilingual-e5-large` via the Replicate proxy, PCA to 2D (power iteration), fitted below the sign. Needs 3+ written responses.
+- `oneWallPosts` rules are in `firestore.rules` but **not deployed** (deploying also switches on the undeployed Triads and Human Nature rules). Until then the page says posts are saved in this browser only.
+- Only checked with `node --check` and a Node test of the layout/drawing functions; running a server or headless Chrome was blocked this session. Run with `python3 -m http.server` from the repo root → `/a12_one_wall/`.
+- `?debug` exposes `window.oneWall`.
+
+## A09 Gray Point
 - Renamed from Black Point on 2026-11-18 (folder `a09_black_point/` → `a09_gray_point/`, live URL changed; the old URL is gone). The tone curve's "Black point"/"White point" labels keep their technical names.
 - Interface Metaphor assignment. No-build page: `index.html`, `style.css`, `script.js` (flow, tone curves, drawing, results), `hand.js` (camera + ml5 1.4.0 handPose, palm size), `statements.js` (statement sets, Shuffle, Ask the machine).
 - Lean (`hand.js` + `leanFromHand` in `script.js`): palm length (wrist → index/middle/pinky knuckles, averaged) and palm width (index → pinky knuckle), each the median of the last 5 hand results, compared with a calibrated resting hand (median over 1.5s). The lean uses whichever ratio changed *less*, so turning or tilting the hand (which shrinks only one) doesn't read as a lean. `LEAN`: all the way in at 1.6×, out at 0.62×, 10% dead zone, 0.2s smoothing; a lost hand holds its last lean for 1s (`holdFor`), then eases to neutral. Checked with synthetic hands in Node (turn 35° → 0, tilt 35° → 0, 30% closer → 0.44, one misplaced knuckle → 0). Same `<video>` width/height fix as A08.

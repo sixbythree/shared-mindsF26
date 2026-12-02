@@ -1,5 +1,14 @@
 # Roadmap — Shared Minds
 
+## One Wall (A12, final project)
+- Deploy the `oneWallPosts` rules so responses are shared across people
+- The third attachment ("…" in the sketch): drawing, video, or something else
+- Moderation for a public wall (report/hide, or a curator queue) and a way to take down your own post
+- Curators hang new prompts (walls) without editing code
+- By meaning for pictures and recordings too (caption or transcribe, then embed)
+- Show what connects responses (lines between close answers, or the walls between far ones)
+- Live exhibition mode for a gallery wall (projector view, QR code to post from a phone)
+
 ## Gray Point (A09) follow-ups
 - Play-test the hand lean on a real camera; tune `LEAN` in `script.js` (in/out ranges, dead zone, smoothing)
 - Shared filters: save each person's averaged curve to Firestore and show how others leaned on the same statements

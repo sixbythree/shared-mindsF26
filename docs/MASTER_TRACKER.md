@@ -84,6 +84,23 @@
   - [ ] Manifesto (Writing) — the user's notes say still loading
   - [ ] Making: run a Python notebook in Colab (embedding interpolation suggested by the brief); nothing to build in this repo yet
 
+- [ ] A11: skipped (not done)
+
+- [ ] 12 One Wall (A12, final project), 2026-12-02, in `a12_one_wall/`
+  - [x] Built from the user's sketches (`sketches/`, from the MoMA x Anthropic sprint) and statement; name One Wall, tagline "One Wall at a time"
+  - [x] Home: row of walls, each showing its responses as squiggles, prompt under each; About with the user's statement word for word
+  - [x] Wall: prompt as a sign top-left, responses scattered (words, small pictures, recordings drawn as squiggles from their own peaks); own posts marked
+  - [x] Composer: text + "+" for img (shrunk to 256px JPEG) and audio (20s max); new notes land in an open spot
+  - [x] Opened response: picture, words, play button with a filling squiggle
+  - [x] By meaning: e5 embeddings via the Replicate proxy, two principal components; pictures/recordings without words stay put, faded
+  - [x] `oneWallPosts` Firestore rules written; falls back to this-browser-only saving until deployed (`?local` forces it)
+  - [x] Card on the root index (12)
+  - [x] Syntax and layout math checked in Node
+  - [ ] Deploy Firestore rules so the wall is shared
+  - [ ] Try it in a browser (headless testing was blocked this session); record audio on a phone
+  - [ ] Decide what the "…" chip in the sketch is; settle the prompts (three were written by Claude)
+  - [ ] Portfolio post
+
 ## In progress
 - [ ] 03 100 (A05), draft started 2026-10-26 in `a05_100/`
   - [x] Rules module (`rules.js`): 100-connection cap, 7-day window, 3-of-7 engagement, 5-min calls, 30-day block, New York calendar days

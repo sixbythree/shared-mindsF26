@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="One Wall: a wall with a prompt on it. Answer with words, a short recording or a small picture. One Wall at a time.">
+  <title>One Wall</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js" defer></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js" defer></script>
+  <!-- Same public web config as the other assignments (access is controlled by firestore.rules). -->
+  <script src="../nano_banana_2/firebase-config.js" defer></script>
+  <script src="prompts.js" defer></script>
+  <script src="store.js" defer></script>
+  <script src="media.js" defer></script>
+  <script src="script.js" defer></script>
+</head>
+<body>
+  <!-- Roughens outlines so they read as drawn, like the sketches. -->
+  <svg class="defs" aria-hidden="true" focusable="false">
+    <filter id="wobble">
+      <feTurbulence type="fractalNoise" baseFrequency="0.018" numOctaves="2" seed="7" />
+      <feDisplacementMap in="SourceGraphic" scale="5" />
+    </filter>
+  </svg>
+
+  <section class="view home" id="home">
+    <header class="masthead">
+      <h1>One Wall</h1>
+      <p class="tagline">at a time</p>
+      <button class="text-button" type="button" id="aboutOpen">About</button>
+    </header>
+    <div class="walls" id="walls" aria-label="Walls"></div>
+    <p class="mode-note" data-mode-note hidden></p>
+  </section>
+
+  <section class="view wall-view" id="wallView" hidden>
+    <header class="wall-bar">
+      <a class="text-button" href="#">← All walls</a>
+      <div class="arrange" role="group" aria-label="Arrange responses">
+        <button type="button" data-arrange="scatter" aria-pressed="true">As placed</button>
+        <button type="button" data-arrange="meaning" aria-pressed="false">By meaning</button>
+      </div>
+    </header>
+    <p class="arrange-status" id="arrangeStatus" role="status"></p>
+
+    <div class="wall-scroll" id="wallScroll">
+      <div class="wall-surface" id="surface">
+        <h2 class="sign sketch" id="sign"></h2>
+        <div class="notes" id="notes"></div>
+        <p class="empty" id="empty">Nothing on this wall yet. Be the first.</p>
+      </div>
+    </div>
+
+    <form class="composer" id="composer" autocomplete="off">
+      <div class="attachments" id="attachments"></div>
+      <div class="tray" id="tray" hidden>
+        <button type="button" class="chip" id="addImage">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M4 17l5-5 4 4 3-3 4 4"/></svg>
+          img
+        </button>
+        <button type="button" class="chip" id="addAudio">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3.5" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg>
+          <span id="audioLabel">audio</span>
+        </button>
+        <input type="file" id="imageInput" accept="image/*" hidden>
+      </div>
+      <div class="compose-row">
+        <button type="button" class="plus" id="plus" aria-expanded="false" aria-controls="tray" aria-label="Add a picture or a recording">+</button>
+        <label class="visually-hidden" for="text">Your response</label>
+        <textarea id="text" rows="1" maxlength="600" placeholder="Write on the wall…"></textarea>
+        <button type="submit" class="post" id="post">Post</button>
+      </div>
+      <p class="composer-status" id="composerStatus" role="status"></p>
+    </form>
+    <p class="mode-note" data-mode-note hidden></p>
+  </section>
+
+  <dialog class="viewer" id="viewer" aria-label="Response">
+    <button type="button" class="close" data-close aria-label="Close">×</button>
+    <p class="viewer-prompt" id="viewerPrompt"></p>
+    <div class="viewer-body" id="viewerBody"></div>
+    <p class="viewer-time" id="viewerTime"></p>
+  </dialog>
+
+  <dialog class="about" id="about" aria-labelledby="aboutTitle">
+    <button type="button" class="close" data-close aria-label="Close">×</button>
+    <h2 id="aboutTitle">One Wall</h2>
+    <p>When thinking about "Create Connections," the ranking of the various forms of connection immediately comes to mind, from physical connections like soldering or taping to intangible ones like chemical bonds and friendship. In the climactic installment of a sci-fi series, celestial beings who developed on Earth and went on to evolve return and, in dialogue, share this description of the humans who made their existence possible: "Low-entropy, self-replicating phenomenon that generates a binding force called compassion." In any ranking, love can be considered the strongest possible connection, one that can best even death.</p>
+    <p>Walls are a defensive response to threats and are built to prevent harmful connections from forming. However, they can also block beneficial connections and are often what inhibits deep connection. When walls stand in the way, love works overtime to connect. We are interested in creating a digital social interface that connects people and helps us understand the nature of the walls that bar love from entry.</p>
+    <p>Our interface will take the form of a wall where we will place a prompt as a sign and invite users to respond. The world has grown accustomed to prompting AI; however, we will present our prompts to our audience so they can share their responses, their embeddings. Users will be able to post text, short audio clips, and images onto the wall. This medium of connection may help expose the anatomy of the walls that separate people so that we can work to tear them down, <strong>One Wall</strong> at a time.</p>
+  </dialog>
+</body>
+</html>
