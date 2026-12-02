@@ -16,16 +16,20 @@ Weekly assignments for the Shared Minds class, published as a static site on Git
 | 06 | `a07_spatial/` | Built 2026-10-28: Decisions (see below). Live: https://sixbythree.github.io/shared-mindsF26/a07_spatial/ |
 | 07 | `a08_human_nature/` | Built 2026-11-03: Human Nature (see below). Live: https://sixbythree.github.io/shared-mindsF26/a08_human_nature/ |
 | 09 | `a10_/` | 2026-11-18: notes only (Level). Post written; manifesto and Colab notebook still to come |
-| 12 | `a12_one_wall/` | Prototype 2026-12-02: One Wall, final project (see below). A11 skipped |
+| 12 | `a12_one_wall/` | Prototype 2026-12-02, restyled to the user's mockups: One Wall, final project (see below). A11 skipped |
 | 08 | `a09_gray_point/` | Built 2026-11-13: Gray Point (see below). Live: https://sixbythree.github.io/shared-mindsF26/a09_gray_point/ |
 
 ## A12 One Wall (current focus)
-- Final project. Name **One Wall**, tagline "One Wall at a time". From the user's MoMA x Anthropic sprint statement: instead of prompting AI, a prompt hangs on a wall like a sign and people respond with words, short audio and low-res pictures.
-- No-build page (Firebase config loaded from `../nano_banana_2/firebase-config.js`, not copied, so the secret scan stays clean): `index.html`, `style.css`, `script.js` (routing `#wall/<id>`, home, wall, composer, viewer, By meaning), `store.js` (Firestore `oneWallPosts` live listener; falls back to localStorage `one-wall-posts-v1` if it can't be read, or with `?local`), `media.js` (image shrink to 256px JPEG ≤110k chars; MediaRecorder audio ≤20s at 24kbps, 48 peaks for the squiggle), `prompts.js` (the walls: id + prompt).
-- Sketches in `sketches/` (SVG, ignored by git; drawn sideways). six-hq palette, Instrument Serif + Inter, outlines roughened with an SVG turbulence filter.
-- By meaning: `multilingual-e5-large` via the Replicate proxy, PCA to 2D (power iteration), fitted below the sign. Needs 3+ written responses.
-- `oneWallPosts` rules are in `firestore.rules` but **not deployed** (deploying also switches on the undeployed Triads and Human Nature rules). Until then the page says posts are saved in this browser only.
-- Only checked with `node --check` and a Node test of the layout/drawing functions; running a server or headless Chrome was blocked this session. Run with `python3 -m http.server` from the repo root → `/a12_one_wall/`.
+- Final project. Name **One Wall**, tagline "One Wall at a time". From the user's MoMA x Anthropic sprint statement: instead of prompting AI, a prompt hangs on a wall and people respond with words, pictures, GIFs and short voice notes.
+- **Design is the user's mockups**: pure white, Inter, magenta `#C9296A` (sampled from their Post button), magenta arrow cursor (SVG data-URL `--cursor`), logo "One Wall / at a time" top-left, prompt centered on top. My first take (serif, wobbly outlines, off-white) was replaced.
+- Files (no build): `index.html`; `style.css`; `script.js` (routing `#wall/<id>`, home cards, endless wall + zoom/pan, composer, type-to-post, GIFs, posting, likes, viewer + comments, sharing, By meaning); `store.js` (Firestore `oneWallPosts` + `comments`, `oneWallWalls` share counts; falls back to localStorage `one-wall-posts-v1` / `-comments-v1` / `-walls-v1`, or `?local`); `media.js` (image → 256px JPEG; voice ≤20s, 48 peaks); `prompts.js` (the user's three walls: love, trust, ex); `giphy-config.js` (**uncommitted**, holds the user's GIPHY key; the secret scan flags it). Firebase config loaded from `../nano_banana_2/firebase-config.js`.
+- **Endless wall**: positions are in "screens" from the first screen (0–1 = the window you land on, min 1024 × 700), so posts keep their place; anything beyond continues outward. `#notes` is a zero-size layer moved with `translate/scale` (`state.view`); notes need `width: max-content; max-width: 310px` because of that (otherwise text wraps per letter). Zoom 0.12–2.5× with wheel/trackpad pinch/Safari gesture events/touch pinch, drag to pan (press without moving = click), Reset view button.
+- Composer: click → opens there (second click on the same spot closes); typing anywhere → opens under the mouse or nearest open space (`findOpenSpot` spiral, 14px gap), keeps the letter; Esc closes. `+` → image / mic / GIF; GIF panel has its own search box (debounced 350ms, trending when empty). New posts light up (`.fresh`), wall glides to them if out of view.
+- Posts: frameless; text size shrinks with length (13px → 7.5px) and long ones tilt; hover ♡ and comment with counts; likes per browser in localStorage `one-wall-liked`. Viewer: picture/GIF, words, voice player, likes, comments.
+- Home: white cards, "🔥 Shares · Posts" (compact k/M), 🔥 = most posts in the last 24h; share button on each card and by the prompt (share sheet or copy link, counts a share).
+- By meaning: `multilingual-e5-large` via the Replicate proxy, PCA to 2D on the first screen; needs 3+ written answers.
+- Firestore rules for `oneWallPosts` (+ `comments`) and `oneWallWalls` are in `firestore.rules`, **not deployed** (deploying also switches on the undeployed Triads and Human Nature rules). The page says "Saved in this browser only" until then.
+- Testing: the user runs it with `python3 -m http.server` (from inside `a12_one_wall/`, so it's at `/`). My headless Chrome / local server attempts were blocked by the permission check; logic checked in Node (zoom, open-space search, number format, PCA).
 - `?debug` exposes `window.oneWall`.
 
 ## A09 Gray Point

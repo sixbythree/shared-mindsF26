@@ -97,8 +97,19 @@
   - [x] Card on the root index (12)
   - [x] Syntax and layout math checked in Node
   - [ ] Deploy Firestore rules so the wall is shared
-  - [ ] Try it in a browser (headless testing was blocked this session); record audio on a phone
-  - [ ] Decide what the "…" chip in the sketch is; settle the prompts (three were written by Claude)
+  - [x] Restyled to the user's mockups (same day): white, Inter, #C9296A, magenta arrow cursor, logo "One Wall / at a time", prompt centered on top
+  - [x] Home cards: white, rounded, soft shadow; "🔥 Shares · Posts" (flame = most posts in 24h); share button on each card
+  - [x] Click anywhere → composer there; second click on the same spot closes it; "+" → image / mic / GIF column
+  - [x] Just start typing → composer opens under the mouse (or nearest open space), first letter kept
+  - [x] GIFs via GIPHY with their own search box (the "…" chip was GIF); key in `giphy-config.js`
+  - [x] Frameless posts: long text shrinks and tilts; hover ♡ / comment; viewer with likes and comments; share icon by the prompt
+  - [x] Endless wall: two-finger scroll / pinch zoom (0.12–2.5×), drag to pan, title fixed; positions in "screens" so old posts stay put
+  - [x] New posts light up magenta; wall glides to them if off screen
+  - [x] Text field 280px, 8px corners (no magnifier)
+  - [x] Prompts are the user's three (love, trust issues, last ex)
+  - [x] User tried it locally (Chrome); vertical-text bug from the zero-width wall layer found and fixed
+  - [ ] Decide on the GIPHY key: commit it (allow in `.gitleaksignore`) or keep it local — `giphy-config.js` is uncommitted, so GIFs don't work on the live site yet
+  - [ ] Record audio on a phone; try pinch zoom on touch
   - [ ] Portfolio post
 
 ## In progress

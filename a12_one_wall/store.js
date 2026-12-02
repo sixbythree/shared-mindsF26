@@ -1,61 +1,84 @@
-// Where responses live. The shared wall is the Firestore collection `oneWallPosts`; if it can't be
-// read (rules not deployed, offline, or `?local` in the URL), posts are kept in this browser instead.
+// Where responses live. The shared wall is Firestore (`oneWallPosts` with `comments` under each post,
+// and `oneWallWalls` for share counts). If it can't be read (rules not deployed, offline, or `?local`
+// in the URL), everything is kept in this browser instead, with the same behaviour.
 window.OneWallStore = (() => {
-  const COLLECTION = "oneWallPosts";
-  const LOCAL_KEY = "one-wall-posts-v1";
+  const POSTS = "oneWallPosts";
+  const WALLS = "oneWallWalls";
+  const KEYS = { posts: "one-wall-posts-v1", comments: "one-wall-comments-v1", walls: "one-wall-walls-v1" };
   const forceLocal = new URLSearchParams(location.search).has("local");
 
   let mode = "connecting"; // "connecting" | "shared" | "local"
   let db = null;
-  let localPosts = [];
-  const listeners = [];
+  let posts = [];
+  let walls = {}; // wall id → { shares }
+  const listeners = { posts: [], walls: [] };
+  const localCommentListeners = new Map(); // post id → callback
 
-  const emit = (posts) => listeners.forEach((listener) => listener(posts, mode));
+  const emit = (kind) => listeners[kind].forEach((listener) => listener(kind === "posts" ? posts : walls, mode));
 
-  function readLocal() {
+  function read(key, fallback) {
     try {
-      const list = JSON.parse(localStorage.getItem(LOCAL_KEY) || "[]");
-      return Array.isArray(list) ? list : [];
+      return JSON.parse(localStorage.getItem(key)) ?? fallback;
     } catch {
-      return [];
+      return fallback;
     }
   }
 
-  function writeLocal(list) {
+  function write(key, value) {
     try {
-      localStorage.setItem(LOCAL_KEY, JSON.stringify(list));
+      localStorage.setItem(key, JSON.stringify(value));
       return true;
     } catch {
       return false;
     }
   }
 
-  function startLocal() {
-    if (mode === "local") return;
-    mode = "local";
-    localPosts = readLocal();
-    emit(localPosts);
-    window.addEventListener("storage", (event) => {
-      if (event.key !== LOCAL_KEY) return;
-      localPosts = readLocal();
-      emit(localPosts);
-    });
-  }
-
-  function fromDoc(doc) {
-    const data = doc.data({ serverTimestamps: "estimate" });
+  function normalize(data, id) {
     return {
-      id: doc.id,
+      id,
       wall: String(data.wall || ""),
       text: String(data.text || ""),
       image: String(data.image || ""),
+      gif: String(data.gif || ""),
       audio: String(data.audio || ""),
       peaks: Array.isArray(data.peaks) ? data.peaks : [],
-      x: Number(data.x) || 0.5,
-      y: Number(data.y) || 0.5,
-      createdAt: data.createdAt?.toMillis?.() ?? Date.now(),
+      x: Number.isFinite(+data.x) ? +data.x : 0.5,
+      y: Number.isFinite(+data.y) ? +data.y : 0.5,
+      likes: Math.max(0, Number(data.likes) || 0),
+      commentCount: Math.max(0, Number(data.commentCount) || 0),
+      createdAt: typeof data.createdAt === "number" ? data.createdAt : data.createdAt?.toMillis?.() ?? Date.now(),
     };
   }
+
+  // ---------- this browser only ----------
+
+  function startLocal() {
+    if (mode === "local") return;
+    mode = "local";
+    posts = read(KEYS.posts, []).map((post) => normalize(post, post.id));
+    walls = read(KEYS.walls, {});
+    emit("posts");
+    emit("walls");
+    window.addEventListener("storage", (event) => {
+      if (event.key === KEYS.posts) {
+        posts = read(KEYS.posts, []).map((post) => normalize(post, post.id));
+        emit("posts");
+      } else if (event.key === KEYS.walls) {
+        walls = read(KEYS.walls, {});
+        emit("walls");
+      }
+    });
+  }
+
+  function saveLocalPosts(next) {
+    if (!write(KEYS.posts, next)) throw new Error("This browser has no room left for more posts.");
+    posts = next;
+    emit("posts");
+  }
+
+  const localId = () => `local-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+
+  // ---------- start ----------
 
   function start() {
     if (forceLocal || !window.firebase || !window.firebaseConfig) return startLocal();
@@ -65,42 +88,117 @@ window.OneWallStore = (() => {
       console.warn("One Wall: Firebase unavailable, keeping posts in this browser.", error);
       return startLocal();
     }
-    db.collection(COLLECTION)
+    db.collection(POSTS)
       .orderBy("createdAt", "desc")
       .limit(500)
       .onSnapshot(
         (snapshot) => {
           mode = "shared";
-          emit(snapshot.docs.map(fromDoc));
+          posts = snapshot.docs.map((doc) => normalize(doc.data({ serverTimestamps: "estimate" }), doc.id));
+          emit("posts");
         },
         (error) => {
           console.warn("One Wall: the shared wall can't be read, keeping posts in this browser.", error);
           startLocal();
         },
       );
+    db.collection(WALLS).onSnapshot(
+      (snapshot) => {
+        walls = Object.fromEntries(snapshot.docs.map((doc) => [doc.id, { shares: Number(doc.data().shares) || 0 }]));
+        emit("walls");
+      },
+      () => {},
+    );
   }
+
+  // ---------- actions ----------
 
   async function add(post) {
     if (mode === "shared") {
-      const ref = await db.collection(COLLECTION).add({
+      const ref = await db.collection(POSTS).add({
         ...post,
+        likes: 0,
+        commentCount: 0,
         createdAt: firebase.firestore.FieldValue.serverTimestamp(),
       });
       return ref.id;
     }
-    const id = `local-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
-    const next = [{ ...post, id, createdAt: Date.now() }, ...localPosts];
-    if (!writeLocal(next)) throw new Error("This browser has no room left for more posts.");
-    localPosts = next;
-    emit(localPosts);
+    const id = localId();
+    saveLocalPosts([normalize({ ...post, createdAt: Date.now() }, id), ...posts]);
     return id;
+  }
+
+  async function like(id, delta) {
+    if (mode === "shared") {
+      await db.collection(POSTS).doc(id).update({ likes: firebase.firestore.FieldValue.increment(delta) });
+      return;
+    }
+    saveLocalPosts(posts.map((post) => (post.id === id ? { ...post, likes: Math.max(0, post.likes + delta) } : post)));
+  }
+
+  async function comment(id, text) {
+    if (mode === "shared") {
+      const postRef = db.collection(POSTS).doc(id);
+      const batch = db.batch();
+      batch.set(postRef.collection("comments").doc(), { text, createdAt: firebase.firestore.FieldValue.serverTimestamp() });
+      batch.update(postRef, { commentCount: firebase.firestore.FieldValue.increment(1) });
+      await batch.commit();
+      return;
+    }
+    const all = read(KEYS.comments, {});
+    all[id] = [...(all[id] || []), { id: localId(), text, createdAt: Date.now() }];
+    if (!write(KEYS.comments, all)) throw new Error("This browser has no room left for more comments.");
+    saveLocalPosts(posts.map((post) => (post.id === id ? { ...post, commentCount: post.commentCount + 1 } : post)));
+    localCommentListeners.get(id)?.(all[id]);
+  }
+
+  // Calls back with the post's comments (oldest first) now and whenever they change; returns a stop function.
+  function listenComments(id, callback) {
+    if (mode === "shared") {
+      return db
+        .collection(POSTS)
+        .doc(id)
+        .collection("comments")
+        .orderBy("createdAt")
+        .limit(200)
+        .onSnapshot(
+          (snapshot) =>
+            callback(
+              snapshot.docs.map((doc) => {
+                const data = doc.data({ serverTimestamps: "estimate" });
+                return { id: doc.id, text: String(data.text || ""), createdAt: data.createdAt?.toMillis?.() ?? Date.now() };
+              }),
+            ),
+          () => callback([]),
+        );
+    }
+    localCommentListeners.set(id, callback);
+    callback(read(KEYS.comments, {})[id] || []);
+    return () => localCommentListeners.delete(id);
+  }
+
+  async function share(wallId) {
+    if (mode === "shared") {
+      await db.collection(WALLS).doc(wallId).set({ shares: firebase.firestore.FieldValue.increment(1) }, { merge: true });
+      return;
+    }
+    walls = { ...walls, [wallId]: { shares: (walls[wallId]?.shares || 0) + 1 } };
+    write(KEYS.walls, walls);
+    emit("walls");
   }
 
   return {
     start,
     add,
-    onChange(listener) {
-      listeners.push(listener);
+    like,
+    comment,
+    listenComments,
+    share,
+    onPosts(listener) {
+      listeners.posts.push(listener);
+    },
+    onWalls(listener) {
+      listeners.walls.push(listener);
     },
     get mode() {
       return mode;

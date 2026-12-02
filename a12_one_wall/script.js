@@ -5,31 +5,67 @@
 
   const REPLICATE_PROXY_URL = "https://itp-ima-replicate-proxy.web.app/api/create_n_get";
   const EMBEDDING_MODEL = "beautyyuyanli/multilingual-e5-large:a06276a89f1a902d5fc225a9ca32b6e8e6292b7f3b136518878da97c458e2bad";
-  const MINE_KEY = "one-wall-mine";
-  const SIGN_ZONE = { x: 0.34, y: 0.24 }; // top-left corner kept clear for the prompt sign
+  const LIKED_KEY = "one-wall-liked";
+  const HOT_WINDOW_MS = 24 * 60 * 60 * 1000;
+  // The wall has no edges. Positions are measured in screens: (0, 0)–(1, 1) is the first screen, the one
+  // you land on, and the wall carries on past it in every direction (x = 1.5 is half a screen to the right).
+  // A "screen" is the viewer's own window (no smaller than 1024 × 700), so posts keep their place on it.
+  const MIN_ZOOM = 0.12;
+  const MAX_ZOOM = 2.5;
+  const POSITION_LIMIT = 1000; // screens; matches firestore.rules
+  const screenSize = () => ({ w: Math.max(window.innerWidth, 1024), h: Math.max(window.innerHeight, 700) });
+  const DRAG_THRESHOLD = 6; // px a press can move and still count as a click
+  const NOTE_GAP = 14; // wall px kept between a new note and its neighbours when finding open space
+
+  const ICONS = {
+    heart: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19.5s-7-4.3-7-9.4A3.9 3.9 0 0 1 12 7.6a3.9 3.9 0 0 1 7 2.5c0 5.1-7 9.4-7 9.4z"/></svg>',
+    comment: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5.5h14v10H10l-4 3v-3H5z"/></svg>',
+    close: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>',
+    play: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg>',
+    pause: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/></svg>',
+    share: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3M7.5 7.5 12 3l4.5 4.5M5 13v7h14v-7"/></svg>',
+  };
 
   const $ = (selector) => document.querySelector(selector);
   const params = new URLSearchParams(location.search);
 
   const state = {
     posts: [],
+    walls: {},
     wallId: null,
-    arrange: "scatter",
+    arranged: false, // by meaning
     vectors: new Map(), // post id → embedding
-    meaning: new Map(), // post id → [x, y] when arranged by meaning
-    draft: { image: "", audio: "", peaks: [], seconds: 0 },
+    meaning: new Map(), // post id → [x, y]
+    view: { s: 1, tx: 0, ty: 0 }, // wall zoom and where its top-left corner sits on screen
+    pointer: null, // last mouse position over the wall, for type-to-post
+    fresh: null, // id of the post just added, to light it up
+    composer: null, // { x, y } normalized spot on the wall
+    draft: emptyDraft(),
     recording: null,
     sending: false,
-    fresh: null,
+    viewing: null, // post id open in the viewer
+    stopComments: null,
   };
 
-  // ---------- small helpers ----------
+  function emptyDraft() {
+    return { image: "", gif: "", audio: "", peaks: [], seconds: 0 };
+  }
+
+  // ---------- helpers ----------
 
   function element(tag, className, text) {
     const node = document.createElement(tag);
     if (className) node.className = className;
     if (text != null) node.textContent = text;
     return node;
+  }
+
+  function iconButton(className, icon, label) {
+    const button = element("button", className);
+    button.type = "button";
+    button.innerHTML = ICONS[icon];
+    button.setAttribute("aria-label", label);
+    return button;
   }
 
   function hash(text) {
@@ -51,26 +87,29 @@
     };
   }
 
-  function readMine() {
+  function readSet(key) {
     try {
-      return new Set(JSON.parse(localStorage.getItem(MINE_KEY) || "[]"));
+      return new Set(JSON.parse(localStorage.getItem(key) || "[]"));
     } catch {
       return new Set();
     }
   }
 
-  function rememberMine(id) {
-    const mine = readMine();
-    mine.add(id);
+  function writeSet(key, set) {
     try {
-      localStorage.setItem(MINE_KEY, JSON.stringify([...mine].slice(-200)));
+      localStorage.setItem(key, JSON.stringify([...set].slice(-1000)));
     } catch {
       // not essential
     }
   }
 
-  const wallById = (id) => WALLS.find((wall) => wall.id === id);
-  const postsFor = (id) => state.posts.filter((post) => post.wall === id);
+  // 1300 → "1.3k", 1100000 → "1.1M", like the mockups.
+  function compact(value) {
+    if (value < 1000) return String(value);
+    const [divisor, suffix] = value < 1e6 ? [1e3, "k"] : [1e6, "M"];
+    const scaled = value / divisor;
+    return `${scaled < 10 ? Math.round(scaled * 10) / 10 : Math.round(scaled)}${suffix}`;
+  }
 
   function timeAgo(ms) {
     const seconds = Math.max(0, (Date.now() - ms) / 1000);
@@ -84,30 +123,29 @@
     return new Date(ms).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
   }
 
-  // ---------- drawn marks ----------
+  const wallById = (id) => WALLS.find((wall) => wall.id === id);
+  const postsFor = (id) => state.posts.filter((post) => post.wall === id);
+  const postById = (id) => state.posts.find((post) => post.id === id);
 
-  // A hand-drawn-looking squiggle, the same every time for the same seed (the sketches' placeholder marks).
-  function squigglePath(seed, width, height, bumps = 4) {
+  // ---------- drawn audio ----------
+
+  function squigglePath(seed, width, height, bumps = 6) {
     const random = seeded(seed);
     const mid = height / 2;
-    let path = `M1 ${mid.toFixed(1)}`;
+    let path = `M1 ${mid}`;
     let x = 1;
     const step = (width - 2) / bumps;
     for (let i = 0; i < bumps; i += 1) {
       const direction = i % 2 === 0 ? -1 : 1;
-      const lift = (0.45 + random() * 0.5) * (mid - 1);
-      const controlX = x + step / 2;
-      const controlY = mid + direction * lift * 2;
       x += step;
-      const endY = mid + (random() - 0.5) * height * 0.25;
-      path += ` Q${controlX.toFixed(1)} ${controlY.toFixed(1)} ${x.toFixed(1)} ${endY.toFixed(1)}`;
+      path += ` Q${(x - step / 2).toFixed(1)} ${(mid + direction * (0.5 + random() * 0.5) * (mid - 1) * 2).toFixed(1)} ${x.toFixed(1)} ${mid}`;
     }
     return path;
   }
 
   // The recording's own shape: loud moments swing wide, quiet ones stay near the line.
   function wavePath(peaks, width, height) {
-    if (!peaks?.length) return squigglePath(7, width, height, 8);
+    if (!peaks?.length) return squigglePath(7, width, height);
     const mid = height / 2;
     const step = (width - 2) / Math.max(1, peaks.length - 1);
     const points = peaks.map((peak, i) => [1 + i * step, mid + (i % 2 ? 1 : -1) * (peak / 100) * (mid - 1.5)]);
@@ -118,8 +156,7 @@
       path += ` Q${x0.toFixed(1)} ${y0.toFixed(1)} ${((x0 + x1) / 2).toFixed(1)} ${((y0 + y1) / 2).toFixed(1)}`;
     }
     const last = points[points.length - 1];
-    path += ` L${last[0].toFixed(1)} ${mid.toFixed(1)}`;
-    return path;
+    return `${path} L${last[0].toFixed(1)} ${mid.toFixed(1)}`;
   }
 
   function svgPath(path, width, height, className) {
@@ -136,132 +173,184 @@
 
   // ---------- home ----------
 
-  const CARD_SHAPES = [
-    "22px 46px 18px 30px / 30px 20px 42px 16px",
-    "34px 16px 26px 20px / 18px 34px 16px 30px",
-    "16px 28px 48px 18px / 24px 18px 40px 22px",
-    "28px 22px 18px 40px / 16px 30px 24px 34px",
-  ];
+  // The wall with the most posts in the last day gets the flame.
+  function hotWallId() {
+    const since = Date.now() - HOT_WINDOW_MS;
+    let best = null;
+    let bestCount = 1;
+    WALLS.forEach((wall) => {
+      const recent = postsFor(wall.id).filter((post) => post.createdAt >= since).length;
+      if (recent > bestCount) {
+        best = wall.id;
+        bestCount = recent;
+      }
+    });
+    return best;
+  }
 
   function renderHome() {
     const list = $("#walls");
     list.replaceChildren();
-    WALLS.forEach((wall, index) => {
-      const posts = postsFor(wall.id);
-      const card = element("a", "wall-card");
-      card.href = `#wall/${encodeURIComponent(wall.id)}`;
+    const hot = hotWallId();
+    WALLS.forEach((wall) => {
+      // The card is a link to the wall; the share button sits on top of it (a button can't go inside a link).
+      const card = element("div", "wall-card");
+      const face = element("a", "card-face");
+      face.href = `#wall/${encodeURIComponent(wall.id)}`;
+      face.append(element("span", null, wall.prompt));
 
-      const face = element("div", "card-face sketch");
-      face.style.setProperty("--shape", CARD_SHAPES[index % CARD_SHAPES.length]);
-      face.append(element("span", "mini-sign"));
-      posts.slice(0, 80).forEach((post) => {
-        const mark = svgPath(squigglePath(hash(post.id), 30, 12, 3), 30, 12, "mini-mark");
-        mark.style.left = `${post.x * 100}%`;
-        mark.style.top = `${post.y * 100}%`;
-        face.append(mark);
-      });
+      const share = iconButton("icon-button card-share", "share", `Share “${wall.prompt}”`);
+      const shareStatus = element("span", "card-share-status");
+      shareStatus.setAttribute("role", "status");
+      share.addEventListener("click", () => shareWall(wall.id, (text) => flash(shareStatus, text)));
 
-      const prompt = element("p", "card-prompt", wall.prompt);
-      const count = element("p", "card-count", posts.length ? `${posts.length} on the wall` : "Empty, for now");
-      card.append(face, prompt, count);
+      const shares = state.walls[wall.id]?.shares || 0;
+      const posts = postsFor(wall.id).length;
+      const stats = element("p", "card-stats");
+      stats.append(
+        element("span", null, `${wall.id === hot ? "🔥" : ""}${compact(shares)} Shares`),
+        element("span", null, `${compact(posts)} Posts`),
+      );
+      card.append(face, share, shareStatus, stats);
       list.append(card);
     });
   }
 
-  // ---------- one wall ----------
+  // ---------- the wall ----------
 
-  function buildNote(post, mine) {
-    const note = element("button", "note");
-    note.type = "button";
+  // Short answers at full size; long ones shrink so a passage still fits in a small block.
+  function textSize(length) {
+    if (length <= 60) return 13;
+    return Math.max(7.5, 13 - Math.log2(length / 60) * 1.35);
+  }
+
+  function buildNote(post) {
+    const note = element("div", "note");
     note.dataset.id = post.id;
     const random = seeded(hash(post.id));
-    note.style.setProperty("--r", `${((random() - 0.5) * 7).toFixed(2)}deg`);
-    if (mine) note.classList.add("mine");
+    const tilt = post.text.length > 120 ? 2 + random() * 3 : random() * 2;
+    note.style.setProperty("--r", `${((random() < 0.5 ? -1 : 1) * tilt).toFixed(2)}deg`);
 
-    const labelParts = [];
-    if (post.image) {
-      const image = element("img", "note-image");
-      image.src = post.image;
+    const body = element("button", "note-body");
+    body.type = "button";
+    const label = [];
+    const picture = post.gif || post.image;
+    if (picture) {
+      const image = element("img", "note-picture");
+      image.src = picture;
       image.alt = "";
-      note.append(image);
-      labelParts.push("a picture");
+      image.loading = "lazy";
+      body.append(image);
+      label.push(post.gif ? "a GIF" : "a picture");
     }
     if (post.text) {
-      const text = post.text.length > 140 ? `${post.text.slice(0, 137).trimEnd()}…` : post.text;
-      note.append(element("span", "note-text", text));
-      labelParts.push(`“${post.text.slice(0, 80)}”`);
+      const text = element("span", "note-text", post.text);
+      text.style.setProperty("--size", `${textSize(post.text.length).toFixed(1)}px`);
+      body.append(text);
+      label.push(`“${post.text.slice(0, 80)}”`);
     }
     if (post.audio) {
-      const wave = svgPath(wavePath(post.peaks, 96, 26), 96, 26, "note-wave");
-      note.append(wave);
-      labelParts.push("a recording");
+      body.append(svgPath(wavePath(post.peaks, 120, 30), 120, 30, "note-wave"));
+      label.push("a voice note");
     }
-    note.setAttribute("aria-label", `Open response: ${labelParts.join(", ")}`);
-    note.addEventListener("click", () => openViewer(post));
+    body.setAttribute("aria-label", `Open: ${label.join(", ")}`);
+    body.addEventListener("click", () => openViewer(post.id));
+
+    const actions = element("div", "note-actions");
+    const like = iconButton("action like", "heart", "Like");
+    like.addEventListener("click", () => toggleLike(post.id));
+    const comment = iconButton("action comment", "comment", "Comment");
+    comment.addEventListener("click", () => openViewer(post.id, { focusComment: true }));
+    actions.append(like, comment);
+
+    note.append(body, actions);
     return note;
   }
 
+  function updateNoteActions(note, post, liked) {
+    const like = note.querySelector(".like");
+    like.classList.toggle("liked", liked.has(post.id));
+    like.setAttribute("aria-pressed", String(liked.has(post.id)));
+    setCount(like, post.likes);
+    setCount(note.querySelector(".comment"), post.commentCount);
+  }
+
+  function setCount(button, count) {
+    let label = button.querySelector(".count");
+    if (!count) return label?.remove();
+    if (!label) {
+      label = element("span", "count");
+      button.append(label);
+    }
+    label.textContent = compact(count);
+  }
+
   function placeNote(note, post) {
-    let x = post.x;
-    let y = post.y;
+    let { x, y } = post;
     let dim = false;
-    if (state.arrange === "meaning") {
+    if (state.arranged) {
       const spot = state.meaning.get(post.id);
       if (spot) [x, y] = spot;
       else dim = true;
     }
-    note.style.left = `${(x * 100).toFixed(2)}%`;
-    note.style.top = `${(y * 100).toFixed(2)}%`;
+    const screen = screenSize();
+    note.style.left = `${(x * screen.w).toFixed(1)}px`;
+    note.style.top = `${(y * screen.h).toFixed(1)}px`;
     note.classList.toggle("dim", dim);
   }
 
   function renderWall() {
     const wall = wallById(state.wallId);
     if (!wall) return;
-    $("#sign").textContent = wall.prompt;
+    $("#prompt").textContent = wall.prompt;
     const posts = postsFor(wall.id);
-    $("#empty").hidden = posts.length > 0;
+    $("#hint").hidden = posts.length > 0 || Boolean(state.composer);
 
     const container = $("#notes");
     const existing = new Map([...container.children].map((node) => [node.dataset.id, node]));
-    const mine = readMine();
-    // Oldest first so newer responses sit on top.
+    const liked = readSet(LIKED_KEY);
     [...posts].reverse().forEach((post) => {
       let note = existing.get(post.id);
       if (!note) {
-        note = buildNote(post, mine.has(post.id));
+        note = buildNote(post);
         container.append(note);
-        requestAnimationFrame(() => note.classList.add("in"));
+        requestAnimationFrame(() => requestAnimationFrame(() => note.classList.add("in")));
       }
       existing.delete(post.id);
       placeNote(note, post);
+      updateNoteActions(note, post, liked);
       if (post.id === state.fresh) {
-        note.classList.add("fresh");
         state.fresh = null;
-        setTimeout(() => note.classList.remove("fresh"), 2400);
+        note.classList.remove("fresh");
+        void note.offsetWidth; // restart the animation
+        note.classList.add("fresh");
+        setTimeout(() => note.classList.remove("fresh"), 2200);
       }
     });
     existing.forEach((node) => node.remove());
   }
 
-  // Somewhere open on the wall: the best of a handful of random spots, away from the sign and other notes.
-  function pickSpot(wallId) {
-    const others = postsFor(wallId);
-    const aspect = 1.6;
-    let best = { x: 0.5, y: 0.55 };
-    let bestScore = -1;
-    for (let i = 0; i < 40; i += 1) {
-      const x = 0.07 + Math.random() * 0.86;
-      const y = 0.1 + Math.random() * 0.8;
-      if (x < SIGN_ZONE.x && y < SIGN_ZONE.y) continue;
-      const nearest = others.reduce((min, post) => Math.min(min, Math.hypot((post.x - x) * aspect, post.y - y)), Infinity);
-      const score = Math.min(nearest, 0.5) + Math.random() * 0.02;
-      if (score > bestScore) {
-        bestScore = score;
-        best = { x, y };
-      }
+  // ---------- likes ----------
+
+  async function toggleLike(id) {
+    const liked = readSet(LIKED_KEY);
+    const wasLiked = liked.has(id);
+    if (wasLiked) liked.delete(id);
+    else liked.add(id);
+    writeSet(LIKED_KEY, liked);
+    renderWall();
+    if (state.viewing === id) renderViewerActions();
+    try {
+      await Store.like(id, wasLiked ? -1 : 1);
+    } catch (error) {
+      console.warn(error);
+      // Put it back the way it was.
+      if (wasLiked) liked.add(id);
+      else liked.delete(id);
+      writeSet(LIKED_KEY, liked);
+      renderWall();
+      if (state.viewing === id) renderViewerActions();
     }
-    return { x: Number(best.x.toFixed(4)), y: Number(best.y.toFixed(4)) };
   }
 
   // ---------- by meaning (embeddings) ----------
@@ -326,7 +415,7 @@
     const run = (meaningRun += 1);
     const written = postsFor(state.wallId).filter((post) => post.text.trim());
     if (written.length < 3) {
-      setArrangeStatus("By meaning needs at least three written responses on this wall.");
+      setArrangeStatus("Needs three written answers first.");
       state.meaning = new Map();
       renderWall();
       return;
@@ -341,17 +430,13 @@
           batch.forEach((post, j) => state.vectors.set(post.id, vectors[j]));
         }
       }
-      if (run !== meaningRun || state.arrange !== "meaning") return;
-      const spots = fitTo(projectTo2D(written.map((post) => state.vectors.get(post.id))), [0.1, 0.9], [0.32, 0.88]);
+      if (run !== meaningRun || !state.arranged) return;
+      const spots = fitTo(projectTo2D(written.map((post) => state.vectors.get(post.id))), [0.14, 0.86], [0.22, 0.84]);
       state.meaning = new Map(written.map((post, i) => [post.id, spots[i]]));
-      const unread = postsFor(state.wallId).length - written.length;
-      setArrangeStatus(
-        `Close together means close in meaning.${unread ? " Pictures and recordings without words stay where they were put, faded." : ""}`,
-      );
+      setArrangeStatus("Close together = close in meaning");
       renderWall();
     } catch (error) {
-      if (run !== meaningRun) return;
-      setArrangeStatus(error.message);
+      if (run === meaningRun) setArrangeStatus(error.message);
     }
   }
 
@@ -359,83 +444,200 @@
     $("#arrangeStatus").textContent = text;
   }
 
-  function setArrange(mode) {
-    state.arrange = mode;
-    document.querySelectorAll("[data-arrange]").forEach((button) => {
-      button.setAttribute("aria-pressed", String(button.dataset.arrange === mode));
-    });
-    if (mode === "meaning") arrangeByMeaning();
-    else {
+  function setArranged(on) {
+    state.arranged = on;
+    const button = $("#arrange");
+    button.setAttribute("aria-pressed", String(on));
+    button.textContent = on ? "Back to where they were put" : "Arrange by meaning";
+    if (on) {
+      closeComposer();
+      resetView(true); // the meaning layout is drawn on the first screen
+      arrangeByMeaning();
+    } else {
       meaningRun += 1;
       setArrangeStatus("");
       renderWall();
     }
   }
 
-  // ---------- viewer ----------
+  // ---------- composer: appears where you click ----------
 
-  function openViewer(post) {
-    const dialog = $("#viewer");
-    const body = $("#viewerBody");
-    body.replaceChildren();
-    $("#viewerPrompt").textContent = wallById(post.wall)?.prompt || "";
-    $("#viewerTime").textContent = timeAgo(post.createdAt);
-
-    if (post.image) {
-      const image = element("img", "viewer-image");
-      image.src = post.image;
-      image.alt = post.text ? "Picture posted with the words below" : "Picture posted to the wall";
-      body.append(image);
-    }
-    if (post.text) body.append(element("p", "viewer-text", post.text));
-    if (post.audio) body.append(buildPlayer(post));
-    dialog.showModal();
+  function screenToWall(clientX, clientY) {
+    const { s, tx, ty } = state.view;
+    const screen = screenSize();
+    return { x: (clientX - tx) / (screen.w * s), y: (clientY - ty) / (screen.h * s) };
   }
 
-  function buildPlayer(post) {
-    const wrap = element("div", "player");
-    const audio = new Audio(post.audio);
-    audio.preload = "auto";
-    const button = element("button", "play");
-    button.type = "button";
-    button.setAttribute("aria-label", "Play recording");
-    button.textContent = "▶";
+  function isInView(x, y) {
+    const { s, tx, ty } = state.view;
+    const screen = screenSize();
+    const sx = tx + x * screen.w * s;
+    const sy = ty + y * screen.h * s;
+    return sx > 60 && sx < window.innerWidth - 60 && sy > 90 && sy < window.innerHeight - 90;
+  }
 
-    const wave = element("div", "player-wave");
-    const path = wavePath(post.peaks, 240, 48);
-    const base = svgPath(path, 240, 48, "wave-base");
-    const progress = svgPath(path, 240, 48, "wave-progress");
-    wave.append(base, progress);
+  // Glide the wall so (x, y) is in the middle of the screen, at normal size if we were zoomed far out.
+  function focusOn(x, y) {
+    const s = Math.max(state.view.s, initialScale() * 0.75);
+    const screen = screenSize();
+    setView(s, window.innerWidth / 2 - x * screen.w * s, window.innerHeight / 2 - y * screen.h * s, true);
+  }
 
-    const update = () => {
-      const fraction = audio.duration && Number.isFinite(audio.duration) ? audio.currentTime / audio.duration : 0;
-      progress.style.clipPath = `inset(0 ${(100 - fraction * 100).toFixed(1)}% 0 0)`;
-    };
-    audio.addEventListener("timeupdate", update);
-    audio.addEventListener("ended", () => {
-      button.textContent = "▶";
-      button.setAttribute("aria-label", "Play recording");
-      audio.currentTime = 0;
-      update();
-    });
-    button.addEventListener("click", () => {
-      if (audio.paused) {
-        audio.play().catch(() => {});
-        button.textContent = "❚❚";
-        button.setAttribute("aria-label", "Pause recording");
-      } else {
-        audio.pause();
-        button.textContent = "▶";
-        button.setAttribute("aria-label", "Play recording");
+  // The nearest spot to (x, y) where a note of `size` (wall px) doesn't overlap any other note:
+  // (x, y) itself if it's free, otherwise rings spiralling outward from it.
+  function findOpenSpot(x, y, size = { w: 220, h: 60 }) {
+    const screen = screenSize();
+    const boxes = [...$("#notes").children]
+      .map((node) => {
+        const post = postById(node.dataset.id);
+        if (!post) return null;
+        const [px, py] = (state.arranged && state.meaning.get(post.id)) || [post.x, post.y];
+        return { cx: px * screen.w, cy: py * screen.h, w: node.offsetWidth, h: node.offsetHeight };
+      })
+      .filter(Boolean);
+    const fits = (cx, cy) =>
+      boxes.every(
+        (box) => Math.abs(box.cx - cx) > (box.w + size.w) / 2 + NOTE_GAP || Math.abs(box.cy - cy) > (box.h + size.h) / 2 + NOTE_GAP,
+      );
+    const ox = x * screen.w;
+    const oy = y * screen.h;
+    if (fits(ox, oy)) return { x, y };
+    for (let radius = 24; radius < 3200; radius += 24) {
+      const steps = Math.ceil((2 * Math.PI * radius) / 24);
+      for (let i = 0; i < steps; i += 1) {
+        const angle = (i / steps) * 2 * Math.PI;
+        const cx = ox + radius * Math.cos(angle);
+        const cy = oy + radius * Math.sin(angle);
+        if (fits(cx, cy)) return { x: cx / screen.w, y: cy / screen.h };
       }
-    });
-    $("#viewer").addEventListener("close", () => audio.pause(), { once: true });
-    update();
-    wrap.append(button, wave);
-    return wrap;
+    }
+    return { x, y };
   }
 
-  // ---------- composer ----------
+  // A second click on the spot the composer belongs to (within a few px) puts it away.
+  function clickedComposerSpot(clientX, clientY) {
+    if (!state.composer) return false;
+    const { s, tx, ty } = state.view;
+    const screen = screenSize();
+    const pointX = tx + state.composer.x * screen.w * s;
+    const pointY = ty + state.composer.y * screen.h * s;
+    return Math.hypot(clientX - pointX, clientY - pointY) < 24;
+  }
+
+  // Click: the composer opens exactly where you clicked.
+  function openComposerAt(clientX, clientY) {
+    const { x, y } = screenToWall(clientX, clientY);
+    openComposerAtSpot(x, y);
+  }
+
+  function openComposerAtSpot(x, y) {
+    state.composer = { x: clamp(x, -POSITION_LIMIT, POSITION_LIMIT), y: clamp(y, -POSITION_LIMIT, POSITION_LIMIT) };
+    $("#composer").hidden = false;
+    $("#hint").hidden = true;
+    if (!isInView(state.composer.x, state.composer.y)) focusOn(state.composer.x, state.composer.y);
+    positionComposer();
+    $("#text").focus({ preventScroll: true });
+  }
+
+  // Typing with no composer open: open it under the mouse (or the middle of the screen),
+  // at the nearest open space, and keep the letter that was typed.
+  function startTyping(key) {
+    if (!state.composer) {
+      const from = state.pointer || { x: window.innerWidth / 2, y: window.innerHeight / 2 };
+      const spot = screenToWall(from.x, from.y);
+      const open = findOpenSpot(spot.x, spot.y);
+      openComposerAtSpot(open.x, open.y);
+    }
+    const text = $("#text");
+    text.focus({ preventScroll: true });
+    text.setRangeText(key, text.selectionStart, text.selectionEnd, "end");
+    autosize();
+  }
+
+  // The text field sits centered under its spot on the wall, a little below it, kept on screen.
+  // Called again whenever the wall zooms or moves, so the composer stays with its spot.
+  function positionComposer() {
+    if (!state.composer) return;
+    const composer = $("#composer");
+    const { s, tx, ty } = state.view;
+    const screen = screenSize();
+    const pointX = tx + state.composer.x * screen.w * s;
+    const pointY = ty + state.composer.y * screen.h * s;
+    const width = composer.offsetWidth;
+    const fieldOffset = $(".field-column").offsetLeft + $(".field-column").offsetWidth / 2;
+    const left = Math.max(16, Math.min(pointX - fieldOffset, window.innerWidth - width - 16));
+    let top = pointY + 40;
+    if (top + 120 > window.innerHeight) top = pointY - 100;
+    top = Math.max(16, Math.min(top, window.innerHeight - 60));
+    composer.style.left = `${left}px`;
+    composer.style.top = `${top}px`;
+  }
+
+  // ---------- zoom and move ----------
+
+  const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
+  // Normal size on a desktop window; scaled down on a small one so the first screen still fits.
+  const initialScale = () => Math.min(window.innerWidth / screenSize().w, window.innerHeight / screenSize().h);
+  const minScale = () => MIN_ZOOM;
+
+  // The first screen, filling the window.
+  function initialView() {
+    const s = initialScale();
+    const screen = screenSize();
+    return { s, tx: (window.innerWidth - screen.w * s) / 2, ty: (window.innerHeight - screen.h * s) / 2 };
+  }
+
+  // No edges to stop at: only the zoom is limited.
+  function clampView(s, tx, ty) {
+    return { s: clamp(s, MIN_ZOOM, MAX_ZOOM), tx, ty };
+  }
+
+  let animateTimer = 0;
+  function setView(s, tx, ty, animate = false) {
+    const next = clampView(s, tx, ty);
+    // Zooming against a limit shouldn't slide the wall.
+    if (next.s !== s) return;
+    state.view = next;
+    const world = $("#notes");
+    clearTimeout(animateTimer);
+    world.classList.toggle("animate", animate);
+    if (animate) animateTimer = setTimeout(() => world.classList.remove("animate"), 600);
+    world.style.transform = `translate(${next.tx.toFixed(1)}px, ${next.ty.toFixed(1)}px) scale(${next.s.toFixed(4)})`;
+    const home = initialView();
+    $("#resetView").hidden =
+      Math.abs(next.s - home.s) < 0.01 && Math.abs(next.tx - home.tx) < 2 && Math.abs(next.ty - home.ty) < 2;
+    positionComposer();
+  }
+
+  function resetView(animate = false) {
+    const home = initialView();
+    setView(home.s, home.tx, home.ty, animate);
+  }
+
+  // Zoom by `factor`, keeping the wall point under (cx, cy) in place.
+  function zoomAt(cx, cy, factor) {
+    const { s, tx, ty } = state.view;
+    const next = clamp(s * factor, minScale(), MAX_ZOOM);
+    const k = next / s;
+    setView(next, cx - (cx - tx) * k, cy - (cy - ty) * k);
+  }
+
+  function closeComposer() {
+    state.recording?.stop();
+    state.composer = null;
+    $("#composer").hidden = true;
+    toggleTools(false);
+    $("#gifs").hidden = true;
+    setComposerStatus("");
+    $("#hint").hidden = postsFor(state.wallId).length > 0;
+  }
+
+  function resetDraft() {
+    state.draft = emptyDraft();
+    $("#text").value = "";
+    autosize();
+    renderAttachments();
+  }
 
   function setComposerStatus(text, isError = false) {
     const status = $("#composerStatus");
@@ -443,32 +645,41 @@
     status.classList.toggle("error", isError);
   }
 
+  function toggleTools(open) {
+    const next = open ?? $("#tools").hidden;
+    $("#tools").hidden = !next;
+    $("#plus").setAttribute("aria-expanded", String(next));
+  }
+
+  function autosize() {
+    const text = $("#text");
+    text.style.height = "22px";
+    text.style.height = `${Math.min(text.scrollHeight, 140)}px`;
+  }
+
   function renderAttachments() {
     const wrap = $("#attachments");
     wrap.replaceChildren();
-    const { image, audio, peaks, seconds } = state.draft;
-    if (image) {
+    const { image, gif, audio, peaks, seconds } = state.draft;
+    const picture = gif || image;
+    if (picture) {
       const item = element("div", "attachment");
-      const preview = element("img", "attachment-image");
-      preview.src = image;
-      preview.alt = "Picture to post";
-      item.append(preview, removeButton("Remove picture", () => (state.draft.image = "")));
+      const preview = element("img");
+      preview.src = picture;
+      preview.alt = gif ? "GIF to post" : "Picture to post";
+      item.append(preview, removeButton(gif ? "Remove GIF" : "Remove picture", () => Object.assign(state.draft, { image: "", gif: "" })));
       wrap.append(item);
     }
     if (audio) {
       const item = element("div", "attachment");
-      item.append(svgPath(wavePath(peaks, 96, 26), 96, 26, "attachment-wave"));
-      item.append(element("span", "attachment-time", `${seconds.toFixed(0)}s`));
-      item.append(removeButton("Remove recording", () => Object.assign(state.draft, { audio: "", peaks: [], seconds: 0 })));
+      item.append(svgPath(wavePath(peaks, 120, 30), 120, 30, "note-wave"), element("span", "attachment-time", `${Math.round(seconds)}s`));
+      item.append(removeButton("Remove voice note", () => Object.assign(state.draft, { audio: "", peaks: [], seconds: 0 })));
       wrap.append(item);
     }
-    wrap.hidden = !wrap.children.length;
   }
 
   function removeButton(label, onRemove) {
-    const button = element("button", "remove", "×");
-    button.type = "button";
-    button.setAttribute("aria-label", label);
+    const button = iconButton("remove", "close", label);
     button.addEventListener("click", () => {
       onRemove();
       renderAttachments();
@@ -476,33 +687,9 @@
     return button;
   }
 
-  function clearDraft() {
-    state.recording?.stop();
-    state.draft = { image: "", audio: "", peaks: [], seconds: 0 };
-    $("#text").value = "";
-    autosize();
-    renderAttachments();
-    toggleTray(false);
-    setComposerStatus("");
-  }
-
-  function toggleTray(open) {
-    const tray = $("#tray");
-    const next = open ?? tray.hidden;
-    tray.hidden = !next;
-    $("#plus").setAttribute("aria-expanded", String(next));
-    $("#plus").classList.toggle("open", next);
-  }
-
-  function autosize() {
-    const text = $("#text");
-    text.style.height = "auto";
-    text.style.height = `${Math.min(text.scrollHeight, 160)}px`;
-  }
-
   async function toggleRecording() {
-    const label = $("#audioLabel");
-    const button = $("#addAudio");
+    const button = $("#toolAudio");
+    const time = $("#recordingTime");
     if (state.recording) {
       state.recording.stop();
       return;
@@ -510,11 +697,13 @@
     try {
       setComposerStatus("");
       const recording = await Media.record({
-        onTick: (seconds) => (label.textContent = `stop · ${seconds.toFixed(0)}s / ${Media.AUDIO_MAX_SECONDS}s`),
+        onTick: (seconds) => (time.textContent = `${Math.floor(seconds)}s`),
       });
       state.recording = recording;
       button.classList.add("recording");
-      label.textContent = "stop · 0s";
+      button.setAttribute("aria-label", "Stop recording");
+      time.textContent = "0s";
+      time.hidden = false;
       const result = await recording.done;
       Object.assign(state.draft, { audio: result.dataUrl, peaks: result.peaks, seconds: result.seconds });
       renderAttachments();
@@ -523,34 +712,110 @@
     } finally {
       state.recording = null;
       button.classList.remove("recording");
-      label.textContent = "audio";
+      button.setAttribute("aria-label", "Record a voice note");
+      time.hidden = true;
     }
   }
 
+  // ---------- GIFs (GIPHY) ----------
+
+  async function searchGifs(query) {
+    const key = window.GIPHY_API_KEY;
+    if (!key) throw new Error("GIFs need a GIPHY API key in giphy-config.js.");
+    const endpoint = query ? "search" : "trending";
+    const url = new URL(`https://api.giphy.com/v1/gifs/${endpoint}`);
+    url.search = new URLSearchParams({ api_key: key, limit: "18", rating: "pg-13", ...(query && { q: query }) });
+    const response = await fetch(url);
+    const result = await response.json().catch(() => null);
+    if (!response.ok || !Array.isArray(result?.data)) throw new Error("GIPHY didn't answer. Try again.");
+    return result.data
+      .map((gif) => ({
+        url: gif.images?.fixed_width?.url || "",
+        preview: gif.images?.fixed_width_small?.url || gif.images?.fixed_width?.url || "",
+        title: gif.title || "GIF",
+      }))
+      .filter((gif) => /^https:\/\/media\d*\.giphy\.com\//.test(gif.url));
+  }
+
+  // Opens the GIF panel with its own search box, starting from `query` (the typed words, if any).
+  function openGifs(query) {
+    const input = $("#gifQuery");
+    $("#gifs").hidden = false;
+    $("#toolGif").classList.add("active");
+    input.value = query;
+    input.focus({ preventScroll: true });
+    searchGifsInto(query);
+  }
+
+  let gifRun = 0;
+  let gifTimer = 0;
+  async function searchGifsInto(query) {
+    clearTimeout(gifTimer);
+    const run = (gifRun += 1);
+    const grid = $("#gifGrid");
+    grid.replaceChildren(element("p", "gif-message", query ? `Looking for “${query}”…` : "Loading GIFs…"));
+    try {
+      const gifs = await searchGifs(query);
+      if (run !== gifRun) return;
+      grid.replaceChildren();
+      if (!gifs.length) grid.append(element("p", "gif-message", "No GIFs for that. Try other words."));
+      gifs.forEach((gif) => {
+        const button = element("button");
+        button.type = "button";
+        button.setAttribute("aria-label", `Use GIF: ${gif.title}`);
+        const image = element("img");
+        image.src = gif.preview;
+        image.alt = "";
+        image.loading = "lazy";
+        button.append(image);
+        button.addEventListener("click", () => {
+          Object.assign(state.draft, { gif: gif.url, image: "" });
+          hideGifs();
+          renderAttachments();
+        });
+        grid.append(button);
+      });
+    } catch (error) {
+      if (run === gifRun) grid.replaceChildren(element("p", "gif-message", error.message));
+    }
+  }
+
+  function hideGifs() {
+    gifRun += 1;
+    clearTimeout(gifTimer);
+    $("#gifs").hidden = true;
+    $("#toolGif").classList.remove("active");
+  }
+
+  // ---------- posting ----------
+
   async function submit(event) {
     event.preventDefault();
-    if (state.sending) return;
+    if (state.sending || !state.composer) return;
     if (state.recording) {
       state.recording.stop();
       await new Promise((resolve) => setTimeout(resolve, 400));
     }
     const text = $("#text").value.trim();
-    const { image, audio, peaks } = state.draft;
-    if (!text && !image && !audio) {
-      setComposerStatus("Write something, or add a picture or a recording.", true);
+    const { image, gif, audio, peaks } = state.draft;
+    if (!text && !image && !gif && !audio) {
+      setComposerStatus("Write something, or add a picture, a GIF or a voice note.", true);
       return;
     }
     state.sending = true;
     $("#post").disabled = true;
     setComposerStatus("Putting it up…");
     try {
-      const spot = pickSpot(state.wallId);
-      const id = await Store.add({ wall: state.wallId, text, image, audio, peaks, ...spot });
-      rememberMine(id);
+      const x = Number(state.composer.x.toFixed(4));
+      const y = Number(state.composer.y.toFixed(4));
+      const id = await Store.add({ wall: state.wallId, text, image, gif, audio, peaks, x, y });
+      resetDraft();
+      closeComposer();
+      // Light the new note up where it landed, bringing it into view first if needed.
       state.fresh = id;
-      clearDraft();
+      if (!isInView(x, y)) focusOn(x, y);
       renderWall();
-      if (state.arrange === "meaning") arrangeByMeaning();
+      if (state.arranged) arrangeByMeaning();
     } catch (error) {
       console.error(error);
       setComposerStatus(error.message || "That didn't go up. Try again.", true);
@@ -558,6 +823,148 @@
       state.sending = false;
       $("#post").disabled = false;
     }
+  }
+
+  // ---------- sharing ----------
+
+  // Shares a wall's own link (from the wall page or a home card) and counts it.
+  async function shareWall(wallId, report) {
+    const wall = wallById(wallId);
+    if (!wall) return;
+    const url = new URL(`#wall/${encodeURIComponent(wall.id)}`, location.href.split("#")[0]).href;
+    let shared = false;
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: `One Wall: ${wall.prompt}`, text: wall.prompt, url });
+        shared = true;
+      } else {
+        await navigator.clipboard.writeText(url);
+        shared = true;
+        report("Link copied");
+      }
+    } catch (error) {
+      if (error?.name !== "AbortError") report("Couldn't share right now");
+    }
+    if (shared) Store.share(wall.id).catch((error) => console.warn(error));
+  }
+
+  const flashTimers = new WeakMap();
+  function flash(node, text) {
+    node.textContent = text;
+    clearTimeout(flashTimers.get(node));
+    flashTimers.set(node, setTimeout(() => (node.textContent = ""), 2200));
+  }
+
+  // ---------- viewer ----------
+
+  function openViewer(id, { focusComment = false } = {}) {
+    const post = postById(id);
+    if (!post) return;
+    const dialog = $("#viewer");
+    state.viewing = id;
+    const body = $("#viewerBody");
+    body.replaceChildren();
+
+    const picture = post.gif || post.image;
+    if (picture) {
+      const image = element("img", "viewer-picture");
+      image.src = picture;
+      image.alt = post.gif ? "GIF posted to the wall" : "Picture posted to the wall";
+      body.append(image);
+    }
+    if (post.text) body.append(element("p", "viewer-text", post.text));
+    if (post.audio) body.append(buildPlayer(post));
+    $("#viewerTime").textContent = `${timeAgo(post.createdAt)}${post.gif ? " · GIF via GIPHY" : ""}`;
+    renderViewerActions();
+
+    state.stopComments?.();
+    $("#comments").replaceChildren();
+    state.stopComments = Store.listenComments(id, renderComments);
+
+    if (!dialog.open) dialog.showModal();
+    if (focusComment) $("#commentText").focus();
+  }
+
+  function renderViewerActions() {
+    const post = postById(state.viewing);
+    const wrap = $("#viewerActions");
+    wrap.replaceChildren();
+    if (!post) return;
+    const liked = readSet(LIKED_KEY);
+    const like = iconButton("action like", "heart", liked.has(post.id) ? "Unlike" : "Like");
+    like.classList.toggle("liked", liked.has(post.id));
+    setCount(like, post.likes);
+    like.addEventListener("click", () => toggleLike(post.id));
+    const comment = iconButton("action comment", "comment", "Comment");
+    setCount(comment, post.commentCount);
+    comment.addEventListener("click", () => $("#commentText").focus());
+    wrap.append(like, comment);
+  }
+
+  function renderComments(comments) {
+    const list = $("#comments");
+    list.replaceChildren(
+      ...comments.map((comment) => {
+        const item = element("li", null, comment.text);
+        const time = element("time", null, timeAgo(comment.createdAt));
+        time.dateTime = new Date(comment.createdAt).toISOString();
+        item.append(time);
+        return item;
+      }),
+    );
+  }
+
+  async function submitComment(event) {
+    event.preventDefault();
+    const input = $("#commentText");
+    const text = input.value.trim();
+    if (!text || !state.viewing) return;
+    input.value = "";
+    try {
+      await Store.comment(state.viewing, text);
+    } catch (error) {
+      console.error(error);
+      input.value = text;
+    }
+  }
+
+  function buildPlayer(post) {
+    const wrap = element("div", "player");
+    const audio = new Audio(post.audio);
+    audio.preload = "auto";
+    const button = iconButton("play", "play", "Play voice note");
+
+    const wave = element("div", "player-wave");
+    const path = wavePath(post.peaks, 260, 44);
+    const progress = svgPath(path, 260, 44, "wave-progress");
+    wave.append(svgPath(path, 260, 44, "wave-base"), progress);
+
+    const update = () => {
+      const fraction = audio.duration && Number.isFinite(audio.duration) ? audio.currentTime / audio.duration : 0;
+      progress.style.clipPath = `inset(0 ${(100 - fraction * 100).toFixed(1)}% 0 0)`;
+    };
+    const setPlaying = (playing) => {
+      button.innerHTML = playing ? ICONS.pause : ICONS.play;
+      button.setAttribute("aria-label", playing ? "Pause voice note" : "Play voice note");
+    };
+    audio.addEventListener("timeupdate", update);
+    audio.addEventListener("ended", () => {
+      setPlaying(false);
+      audio.currentTime = 0;
+      update();
+    });
+    button.addEventListener("click", () => {
+      if (audio.paused) {
+        audio.play().then(() => setPlaying(true)).catch(() => {});
+      } else {
+        audio.pause();
+        setPlaying(false);
+      }
+    });
+    $("#viewer").addEventListener("close", () => audio.pause(), { once: true });
+    update();
+    wrap.append(button, wave);
+    return wrap;
   }
 
   // ---------- routing ----------
@@ -568,19 +975,24 @@
     if (wall) {
       if (state.wallId !== wall.id) {
         state.wallId = wall.id;
+        state.viewSet = false;
         $("#notes").replaceChildren();
         state.meaning = new Map();
-        clearDraft();
-        setArrange("scatter");
+        closeComposer();
+        resetDraft();
+        setArranged(false);
       }
       $("#home").hidden = true;
       $("#wallView").hidden = false;
+      if (!state.viewSet) {
+        resetView();
+        state.viewSet = true;
+      }
       document.title = `${wall.prompt} · One Wall`;
       renderWall();
-      $("#wallScroll").scrollLeft = 0;
     } else {
       state.wallId = null;
-      state.recording?.stop();
+      closeComposer();
       $("#wallView").hidden = true;
       $("#home").hidden = false;
       document.title = "One Wall";
@@ -589,42 +1001,149 @@
   }
 
   function renderMode(mode) {
-    document.querySelectorAll("[data-mode-note]").forEach((note) => {
-      note.hidden = mode !== "local";
-      note.textContent = "Saved in this browser only for now. The shared wall isn't switched on yet.";
-    });
+    const note = $("#modeNote");
+    note.hidden = mode !== "local";
+    note.textContent = "Saved in this browser only for now. The shared wall isn't switched on yet.";
   }
 
   // ---------- start ----------
 
-  Store.onChange((posts, mode) => {
+  Store.onPosts((posts, mode) => {
     state.posts = posts;
     renderMode(mode);
     if (state.wallId) {
       renderWall();
-      if (state.arrange === "meaning") arrangeByMeaning();
+      if (state.arranged) arrangeByMeaning();
     } else renderHome();
+    if (state.viewing) renderViewerActions();
+  });
+  Store.onWalls((walls) => {
+    state.walls = walls;
+    if (!state.wallId) renderHome();
   });
 
-  document.querySelectorAll("[data-arrange]").forEach((button) => {
-    button.addEventListener("click", () => setArrange(button.dataset.arrange));
+  // On the wall: a click (press without moving) opens the composer there, or moves it there.
+  // Dragging moves the wall; two fingers on a touch screen pinch to zoom.
+  const surface = $("#surface");
+  const pointers = new Map();
+  let gesture = null;
+
+  const pinchInfo = () => {
+    const [a, b] = [...pointers.values()];
+    return { distance: Math.hypot(a.x - b.x, a.y - b.y) || 1, x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+  };
+
+  surface.addEventListener("pointerdown", (event) => {
+    if (event.target.closest(".note")) return;
+    if (event.pointerType === "mouse" && event.button !== 0) return;
+    surface.setPointerCapture(event.pointerId);
+    pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (pointers.size === 1) {
+      gesture = { type: "press", x: event.clientX, y: event.clientY, view: { ...state.view } };
+    } else if (pointers.size === 2) {
+      gesture = { type: "pinch", start: pinchInfo(), view: { ...state.view } };
+    }
   });
-  $("#plus").addEventListener("click", () => toggleTray());
-  $("#addImage").addEventListener("click", () => $("#imageInput").click());
+
+  surface.addEventListener("pointermove", (event) => {
+    if (!pointers.has(event.pointerId) || !gesture) return;
+    pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (gesture.type === "press" && Math.hypot(event.clientX - gesture.x, event.clientY - gesture.y) > DRAG_THRESHOLD) {
+      gesture.type = "pan";
+      surface.classList.add("panning");
+    }
+    if (gesture.type === "pan") {
+      setView(gesture.view.s, gesture.view.tx + event.clientX - gesture.x, gesture.view.ty + event.clientY - gesture.y);
+    } else if (gesture.type === "pinch" && pointers.size === 2) {
+      const now = pinchInfo();
+      const { s, tx, ty } = gesture.view;
+      const next = clamp(s * (now.distance / gesture.start.distance), minScale(), MAX_ZOOM);
+      const k = next / s;
+      setView(next, now.x - (gesture.start.x - tx) * k, now.y - (gesture.start.y - ty) * k);
+    }
+  });
+
+  const endPointer = (event) => {
+    if (!pointers.has(event.pointerId)) return;
+    pointers.delete(event.pointerId);
+    if (event.type === "pointerup" && gesture?.type === "press") {
+      if (state.arranged) setArrangeStatus("Switch back to where they were put to add to the wall.");
+      else if (clickedComposerSpot(event.clientX, event.clientY)) closeComposer();
+      else openComposerAt(event.clientX, event.clientY);
+    }
+    // Lifting one finger of a pinch shouldn't turn into a click or a jump.
+    gesture = pointers.size ? { type: "done" } : null;
+    if (!pointers.size) surface.classList.remove("panning");
+  };
+  surface.addEventListener("pointerup", endPointer);
+  surface.addEventListener("pointercancel", endPointer);
+
+  // Two-finger scroll (and trackpad pinch, which arrives as ctrl + wheel) zooms around the pointer.
+  $("#wallView").addEventListener(
+    "wheel",
+    (event) => {
+      if (event.target.closest(".composer, .gifs")) return;
+      event.preventDefault();
+      const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? window.innerHeight : 1;
+      const speed = event.ctrlKey ? 0.01 : 0.0022;
+      zoomAt(event.clientX, event.clientY, Math.exp(-event.deltaY * unit * speed));
+    },
+    { passive: false },
+  );
+  // Safari reports trackpad pinches as gesture events.
+  let lastGestureScale = 1;
+  $("#wallView").addEventListener("gesturestart", (event) => {
+    event.preventDefault();
+    lastGestureScale = 1;
+  });
+  $("#wallView").addEventListener("gesturechange", (event) => {
+    event.preventDefault();
+    zoomAt(event.clientX, event.clientY, event.scale / lastGestureScale);
+    lastGestureScale = event.scale;
+  });
+
+  $("#resetView").addEventListener("click", () => resetView(true));
+  // A "screen" is the window, so positions are redrawn when it changes size.
+  window.addEventListener("resize", () => {
+    if (!state.wallId) return;
+    renderWall();
+    setView(state.view.s, state.view.tx, state.view.ty);
+  });
+
+  $("#plus").addEventListener("click", () => toggleTools());
+  $("#toolImage").addEventListener("click", () => $("#imageInput").click());
   $("#imageInput").addEventListener("change", async (event) => {
     const file = event.target.files?.[0];
     event.target.value = "";
     if (!file) return;
     try {
       setComposerStatus("Shrinking the picture…");
-      state.draft.image = await Media.shrinkImage(file);
+      Object.assign(state.draft, { image: await Media.shrinkImage(file), gif: "" });
       setComposerStatus("");
       renderAttachments();
     } catch (error) {
       setComposerStatus(error.message, true);
     }
   });
-  $("#addAudio").addEventListener("click", toggleRecording);
+  $("#toolAudio").addEventListener("click", toggleRecording);
+  $("#toolGif").addEventListener("click", () => ($("#gifs").hidden ? openGifs($("#text").value.trim()) : hideGifs()));
+  // Results follow the search box as you type (after a short pause); Enter searches right away.
+  $("#gifQuery").addEventListener("input", (event) => {
+    clearTimeout(gifTimer);
+    const query = event.target.value.trim();
+    gifTimer = setTimeout(() => searchGifsInto(query), 350);
+  });
+  $("#gifQuery").addEventListener("keydown", (event) => {
+    if (event.key === "Enter") {
+      event.preventDefault(); // don't post the response
+      searchGifsInto(event.target.value.trim());
+    } else if (event.key === "Escape") {
+      event.stopPropagation();
+      hideGifs();
+      $("#text").focus();
+    }
+  });
+
   $("#text").addEventListener("input", autosize);
   $("#text").addEventListener("keydown", (event) => {
     if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
@@ -633,23 +1152,44 @@
     }
   });
   $("#composer").addEventListener("submit", submit);
+  $("#share").addEventListener("click", () => shareWall(state.wallId, (text) => flash($("#shareStatus"), text)));
+  $("#arrange").addEventListener("click", () => setArranged(!state.arranged));
 
-  $("#aboutOpen").addEventListener("click", () => $("#about").showModal());
-  document.querySelectorAll("dialog").forEach((dialog) => {
-    dialog.addEventListener("click", (event) => {
-      if (event.target.closest("[data-close]")) return dialog.close();
-      if (event.target !== dialog) return;
-      // Clicks on the dialog's own padding also target it; only close for clicks on the backdrop.
-      const box = dialog.getBoundingClientRect();
-      const inside = event.clientX >= box.left && event.clientX <= box.right && event.clientY >= box.top && event.clientY <= box.bottom;
-      if (!inside) dialog.close();
-    });
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && state.composer && !$("#viewer").open) return closeComposer();
+    // Just start typing on the wall: a printable key, not inside another field, no shortcut keys.
+    if (!state.wallId || $("#viewer").open || state.arranged) return;
+    if (event.key.length !== 1 || event.metaKey || event.ctrlKey || event.altKey || event.isComposing) return;
+    if (event.target.closest?.("input, textarea, [contenteditable]")) return;
+    event.preventDefault();
+    startTyping(event.key);
+  });
+
+  // Remember where the mouse is over the wall, so typing posts there.
+  $("#wallView").addEventListener("pointermove", (event) => {
+    if (event.pointerType === "mouse") state.pointer = { x: event.clientX, y: event.clientY };
+  });
+  $("#wallView").addEventListener("pointerleave", () => (state.pointer = null));
+
+  $("#commentForm").addEventListener("submit", submitComment);
+  const viewer = $("#viewer");
+  viewer.addEventListener("click", (event) => {
+    if (event.target.closest("[data-close]")) return viewer.close();
+    if (event.target !== viewer) return;
+    // Clicks on the dialog's own padding also target it; only close for clicks on the backdrop.
+    const box = viewer.getBoundingClientRect();
+    const inside = event.clientX >= box.left && event.clientX <= box.right && event.clientY >= box.top && event.clientY <= box.bottom;
+    if (!inside) viewer.close();
+  });
+  viewer.addEventListener("close", () => {
+    state.stopComments?.();
+    state.stopComments = null;
+    state.viewing = null;
   });
 
   window.addEventListener("hashchange", route);
-  renderAttachments();
   route();
   Store.start();
 
-  if (params.has("debug")) window.oneWall = { state, pickSpot, projectTo2D, renderWall };
+  if (params.has("debug")) window.oneWall = { state, projectTo2D, renderWall, openComposerAt };
 })();

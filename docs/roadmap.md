@@ -2,11 +2,12 @@
 
 ## One Wall (A12, final project)
 - Deploy the `oneWallPosts` rules so responses are shared across people
-- The third attachment ("…" in the sketch): drawing, video, or something else
 - Moderation for a public wall (report/hide, or a curator queue) and a way to take down your own post
 - Curators hang new prompts (walls) without editing code
 - By meaning for pictures and recordings too (caption or transcribe, then embed)
 - Show what connects responses (lines between close answers, or the walls between far ones)
+- Decide whether clicks should also look for open space (typing does)
+- Font "hands" (three curated faces under an Aa tool), if wanted — discussed, not built
 - Live exhibition mode for a gallery wall (projector view, QR code to post from a phone)
 
 ## Gray Point (A09) follow-ups
