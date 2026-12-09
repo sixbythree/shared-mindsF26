@@ -457,6 +457,7 @@
     const written = postsFor(state.wallId).filter((post) => post.text.trim());
     if (written.length < 3) {
       setArrangeStatus("Needs three written answers first.");
+      showMeaningNote("Arrange by meaning needs at least three written answers.", "info");
       state.meaning = new Map();
       renderWall();
       return;
@@ -465,6 +466,7 @@
     try {
       if (missing.length) {
         setArrangeStatus("Reading the wall…");
+        showMeaningNote(`Arranging by meaning: reading ${written.length} answers to see what each one says…`, "loading");
         for (let i = 0; i < missing.length; i += 40) {
           const batch = missing.slice(i, i + 40);
           const vectors = await getEmbeddings(batch.map((post) => `passage: ${post.text}`));
@@ -475,10 +477,31 @@
       const spots = fitTo(projectTo2D(written.map((post) => state.vectors.get(post.id))), [0.14, 0.86], [0.22, 0.84]);
       state.meaning = new Map(written.map((post, i) => [post.id, spots[i]]));
       setArrangeStatus("Close together = close in meaning");
+      showMeaningNote("Answers that mean similar things now sit together. Posts without words stay faded.", "done");
       renderWall();
     } catch (error) {
-      if (run === meaningRun) setArrangeStatus(error.message);
+      if (run === meaningRun) {
+        setArrangeStatus(error.message);
+        showMeaningNote(error.message, "error");
+      }
     }
+  }
+
+  // Under the prompt: what Arrange by meaning is doing. While it reads, a pulsing dot and the posts
+  // breathe; when it's done, a line says what changed, then fades away.
+  let meaningNoteTimer = null;
+  function showMeaningNote(text, kind) {
+    const note = $("#meaningNote");
+    clearTimeout(meaningNoteTimer);
+    $("#notes").classList.toggle("reading", kind === "loading");
+    if (!text) {
+      note.hidden = true;
+      return;
+    }
+    note.hidden = false;
+    note.className = `meaning-note ${kind}`;
+    note.textContent = text;
+    if (kind !== "loading") meaningNoteTimer = setTimeout(() => (note.hidden = true), kind === "error" ? 6000 : 4500);
   }
 
   function setArrangeStatus(text) {
@@ -497,6 +520,7 @@
     } else {
       meaningRun += 1;
       setArrangeStatus("");
+      showMeaningNote("");
       renderWall();
     }
   }
