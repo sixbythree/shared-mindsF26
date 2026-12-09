@@ -608,6 +608,7 @@
     $("#hint").hidden = true;
     if (!isInView(state.composer.x, state.composer.y)) focusOn(state.composer.x, state.composer.y);
     positionComposer();
+    if (Store.needsSignIn) setComposerStatus("Posting asks you to sign in with Google.");
     $("#text").focus({ preventScroll: true });
   }
 
@@ -864,6 +865,22 @@
   async function submit(event) {
     event.preventDefault();
     if (state.sending || !state.composer) return;
+    // Saving to the shared wall needs a sign-in. Ask now, while the click still counts for the popup;
+    // the draft stays put and goes up once you're in.
+    if (Store.needsSignIn) {
+      if (!state.recording && !$("#text").value.trim() && !state.draft.image && !state.draft.gif && !state.draft.audio) {
+        setComposerStatus("Write something, or add a picture, a GIF or a voice note.", true);
+        return;
+      }
+      setComposerStatus("Signing in…");
+      try {
+        await Store.signIn();
+      } catch (error) {
+        const closed = ["auth/popup-closed-by-user", "auth/cancelled-popup-request"].includes(error.code);
+        setComposerStatus(closed ? "Sign in to post on the wall." : "Couldn't sign in. Try again.", true);
+        return;
+      }
+    }
     if (state.recording) {
       state.recording.stop();
       await new Promise((resolve) => setTimeout(resolve, 400));
@@ -1079,6 +1096,17 @@
     const note = $("#modeNote");
     note.hidden = mode !== "local";
     note.textContent = "Saved in this browser only for now. The shared wall isn't switched on yet.";
+    renderAccount();
+  }
+
+  // Top right: "Sign in", or your first name and "Sign out".
+  function renderAccount() {
+    const button = $("#account");
+    button.hidden = !Store.canSignIn || Store.mode !== "shared";
+    const user = Store.user;
+    const name = user?.displayName?.split(" ")[0] || "";
+    button.textContent = user ? (name ? `${name} · Sign out` : "Sign out") : "Sign in";
+    button.title = user ? `Signed in${user.email ? ` as ${user.email}` : ""}` : "Sign in with Google to post";
   }
 
   // ---------- start ----------
@@ -1091,6 +1119,18 @@
       if (state.arranged) arrangeByMeaning();
     } else renderHome();
     if (state.viewing) renderViewerActions();
+  });
+  Store.onUser(() => {
+    renderAccount();
+    if (state.composer && !Store.needsSignIn && /sign in/i.test($("#composerStatus").textContent)) setComposerStatus("");
+  });
+  $("#account").addEventListener("click", async () => {
+    try {
+      if (Store.user) await Store.signOut();
+      else await Store.signIn();
+    } catch (error) {
+      if (!["auth/popup-closed-by-user", "auth/cancelled-popup-request"].includes(error.code)) console.error(error);
+    }
   });
   Store.onWalls((walls) => {
     state.walls = walls;

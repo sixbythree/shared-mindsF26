@@ -326,10 +326,13 @@ service cloud.firestore {
 
     // One Wall (A12): anonymous responses to a wall's prompt, placed where the person clicked.
     // Words, a small JPEG or a GIPHY GIF link, and/or a short recording (data URL) with its squiggle peaks.
+    // Posting needs a sign-in; who wrote it is kept in oneWallOwners, not on the post, so the wall stays anonymous.
     // Posts can't be edited or deleted from the page; likes move by one, comments only add.
     match /oneWallPosts/{postId} {
       allow read: if true;
-      allow create: if request.resource.data.keys().hasOnly([
+      allow create: if request.auth != null
+        && existsAfter(/databases/$(database)/documents/oneWallOwners/$(postId))
+        && request.resource.data.keys().hasOnly([
           'wall', 'text', 'image', 'gif', 'audio', 'peaks', 'x', 'y', 'likes', 'commentCount', 'createdAt'
         ])
         && request.resource.data.keys().hasAll([
@@ -385,6 +388,19 @@ service cloud.firestore {
           && request.resource.data.createdAt == request.time;
         allow update, delete: if false;
       }
+    }
+
+    // One Wall: who wrote each post, written in the same batch as the post. Only the author can read it.
+    match /oneWallOwners/{postId} {
+      allow read: if request.auth != null && resource.data.uid == request.auth.uid;
+      allow create: if request.auth != null
+        && request.resource.data.keys().hasOnly(['uid', 'createdAt'])
+        && request.resource.data.keys().hasAll(['uid', 'createdAt'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.createdAt == request.time
+        && !exists(/databases/$(database)/documents/oneWallPosts/$(postId))
+        && existsAfter(/databases/$(database)/documents/oneWallPosts/$(postId));
+      allow update, delete: if false;
     }
 
     // One Wall: how many times each wall has been shared. The count only goes up by one.

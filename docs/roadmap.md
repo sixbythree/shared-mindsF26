@@ -2,6 +2,7 @@
 
 ## One Wall (A12, final project)
 - Sign in with social accounts (Google, Apple, Facebook, X, GitHub via Firebase Auth): see your own posts, hear about comments, per-person limits
+- Posts stay anonymous; once you make a connection with someone, you can see which posts are theirs (an idea the user is still thinking through, 2026-12-09)
 - Playtest asks (2026-12-02): a back button and a home that feels like home; cursor change on hover; posts that feel pinned on; less leading questions; people start their own walls and set how long they last; drawing; a 3-post limit; hide "0 shares"; "meet me at x, y" impermanence mode
 - Keep the GIPHY key private with a `/api/giphy` proxy on the portfolio's Vercel (discussed, skipped for now)
 - Moderation for a public wall (report/hide, or a curator queue) and a way to take down your own post

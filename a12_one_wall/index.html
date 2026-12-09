@@ -11,6 +11,7 @@
   <link rel="stylesheet" href="style.css">
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js" defer></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js" defer></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js" defer></script>
   <!-- Same public web config as the other assignments (access is controlled by firestore.rules). -->
   <script src="../nano_banana_2/firebase-config.js" defer></script>
   <script src="giphy-config.js" defer></script>
@@ -21,6 +22,7 @@
 </head>
 <body>
   <a class="logo" href="#">One Wall<br>at a time</a>
+  <button type="button" class="text-button account" id="account" hidden>Sign in</button>
 
   <main class="home" id="home">
     <div class="walls" id="walls" aria-label="Walls"></div>

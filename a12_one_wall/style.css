@@ -111,6 +111,16 @@ svg {
   text-decoration: none;
 }
 
+/* Sign in / out, top right, as quiet as the logo. */
+.account {
+  position: fixed;
+  top: 20px;
+  right: 20px;
+  z-index: 20;
+  font-size: 12.5px;
+  line-height: 1;
+}
+
 .mode-note {
   position: fixed;
   bottom: 14px;

@@ -4,14 +4,18 @@
 window.OneWallStore = (() => {
   const POSTS = "oneWallPosts";
   const WALLS = "oneWallWalls";
+  // Who wrote each post, kept apart from the post so the wall stays anonymous; only the author can read it.
+  const OWNERS = "oneWallOwners";
   const KEYS = { posts: "one-wall-posts-v1", comments: "one-wall-comments-v1", walls: "one-wall-walls-v1" };
   const forceLocal = new URLSearchParams(location.search).has("local");
 
   let mode = "connecting"; // "connecting" | "shared" | "local"
   let db = null;
+  let auth = null;
+  let user = null;
   let posts = [];
   let walls = {}; // wall id → { shares }
-  const listeners = { posts: [], walls: [] };
+  const listeners = { posts: [], walls: [], user: [] };
   const localCommentListeners = new Map(); // post id → callback
 
   const emit = (kind) => listeners[kind].forEach((listener) => listener(kind === "posts" ? posts : walls, mode));
@@ -83,7 +87,22 @@ window.OneWallStore = (() => {
   function start() {
     if (forceLocal || !window.firebase || !window.firebaseConfig) return startLocal();
     try {
-      db = firebase.initializeApp(window.firebaseConfig).firestore();
+      const app = firebase.initializeApp(window.firebaseConfig);
+      db = app.firestore();
+      // Posting to the shared wall needs a sign-in (Google, like the other assignments).
+      // If sign-in can't start here, the wall still shows; only posting is held back.
+      if (firebase.auth) {
+        try {
+          auth = app.auth();
+          auth.onAuthStateChanged((next) => {
+            user = next;
+            listeners.user.forEach((listener) => listener(user));
+          });
+        } catch (error) {
+          console.warn("One Wall: sign-in unavailable here.", error);
+          auth = null;
+        }
+      }
     } catch (error) {
       console.warn("One Wall: Firebase unavailable, keeping posts in this browser.", error);
       return startLocal();
@@ -115,12 +134,13 @@ window.OneWallStore = (() => {
 
   async function add(post) {
     if (mode === "shared") {
-      const ref = await db.collection(POSTS).add({
-        ...post,
-        likes: 0,
-        commentCount: 0,
-        createdAt: firebase.firestore.FieldValue.serverTimestamp(),
-      });
+      if (!auth?.currentUser) throw new Error("Sign in to post on the wall.");
+      const now = firebase.firestore.FieldValue.serverTimestamp();
+      const ref = db.collection(POSTS).doc();
+      const batch = db.batch();
+      batch.set(ref, { ...post, likes: 0, commentCount: 0, createdAt: now });
+      batch.set(db.collection(OWNERS).doc(ref.id), { uid: auth.currentUser.uid, createdAt: now });
+      await batch.commit();
       return ref.id;
     }
     const id = localId();
@@ -199,6 +219,25 @@ window.OneWallStore = (() => {
     },
     onWalls(listener) {
       listeners.walls.push(listener);
+    },
+    onUser(listener) {
+      listeners.user.push(listener);
+    },
+    get canSignIn() {
+      return Boolean(auth);
+    },
+    get user() {
+      return user;
+    },
+    // On the shared wall, posting waits for a sign-in.
+    get needsSignIn() {
+      return mode === "shared" && Boolean(auth) && !auth.currentUser;
+    },
+    signIn() {
+      return auth.signInWithPopup(new firebase.auth.GoogleAuthProvider());
+    },
+    signOut() {
+      return auth.signOut();
     },
     get mode() {
       return mode;
