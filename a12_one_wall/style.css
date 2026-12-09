@@ -694,10 +694,9 @@ svg {
   caret-color: var(--magenta);
 }
 
-/* You're in the field and can type: magenta border and glow, and a magenta caret. */
+/* You're in the field and can type: a magenta border and caret, no glow. */
 .field:focus-within {
   border-color: var(--magenta);
-  box-shadow: 0 0 0 3px rgb(201 41 106 / 18%);
 }
 
 /* While the field is empty, a thicker magenta bar blinks at the start of it, waiting for you to type.
@@ -724,23 +723,6 @@ svg {
 @keyframes caret-blink {
   0% { opacity: 1; }
   50% { opacity: 0; }
-}
-
-/* When the composer opens, the glow pulses once so your eye lands on the field. */
-.composer.opening .field:focus-within {
-  animation: field-ready 0.9s ease-out;
-}
-
-@keyframes field-ready {
-  0% { box-shadow: 0 0 0 0 rgb(201 41 106 / 45%); }
-  60% { box-shadow: 0 0 0 9px rgb(201 41 106 / 0%); }
-  100% { box-shadow: 0 0 0 3px rgb(201 41 106 / 18%); }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .composer.opening .field:focus-within {
-    animation: none;
-  }
 }
 
 .field textarea::placeholder,
