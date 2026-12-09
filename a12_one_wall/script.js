@@ -633,6 +633,11 @@
     positionComposer();
     if (Store.needsSignIn) setComposerStatus("Posting asks you to sign in with Google.");
     $("#text").focus({ preventScroll: true });
+    const composer = $("#composer");
+    composer.classList.remove("opening");
+    void composer.offsetWidth; // restart the pulse
+    composer.classList.add("opening");
+    setTimeout(() => composer.classList.remove("opening"), 1000);
   }
 
   // Typing with no composer open: open it under the mouse (or the middle of the screen),
