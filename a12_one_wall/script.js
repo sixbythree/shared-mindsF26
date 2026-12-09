@@ -36,6 +36,7 @@
     arranged: false, // by meaning
     vectors: new Map(), // post id → embedding
     meaning: new Map(), // post id → [x, y]
+    layout: new Map(), // post id → [x, y] where it's shown, after moving it off any post it would overlap
     view: { s: 1, tx: 0, ty: 0 }, // wall zoom and where its top-left corner sits on screen
     pointer: null, // last mouse position over the wall, for type-to-post
     fresh: null, // id of the post just added, to light it up
@@ -239,7 +240,7 @@
       const image = element("img", "note-picture");
       image.src = picture;
       image.alt = "";
-      image.loading = "lazy";
+      image.addEventListener("load", queueRelayout);
       body.append(image);
       label.push(post.gif ? "a GIF" : "a picture");
     }
@@ -285,18 +286,52 @@
     label.textContent = compact(count);
   }
 
-  function placeNote(note, post) {
-    let { x, y } = post;
-    let dim = false;
+  // Where a post was put (or where Arrange by meaning puts it), before overlaps are resolved.
+  function basePosition(post) {
     if (state.arranged) {
       const spot = state.meaning.get(post.id);
-      if (spot) [x, y] = spot;
-      else dim = true;
+      if (spot) return spot;
     }
+    return [post.x, post.y];
+  }
+
+  // No two posts overlap. Oldest first, each post keeps its spot if it's free; otherwise it goes to
+  // the nearest open space. Same posts and sizes always give the same layout, so nothing jumps around.
+  function layoutWall() {
+    const screen = screenSize();
+    const nodes = new Map([...$("#notes").children].map((node) => [node.dataset.id, node]));
+    const placed = [];
+    state.layout = new Map();
+    const ordered = [...postsFor(state.wallId)].sort((a, b) => a.createdAt - b.createdAt || (a.id < b.id ? -1 : 1));
+    for (const post of ordered) {
+      const node = nodes.get(post.id);
+      if (!node) continue;
+      const [x, y] = basePosition(post);
+      const size = { w: node.offsetWidth, h: node.offsetHeight };
+      const spot = nearestFree(x * screen.w, y * screen.h, size, placed);
+      placed.push({ ...spot, ...size });
+      state.layout.set(post.id, [spot.cx / screen.w, spot.cy / screen.h]);
+    }
+  }
+
+  function placeNote(note, post) {
+    const [x, y] = state.layout.get(post.id) || basePosition(post);
+    const dim = state.arranged && !state.meaning.get(post.id);
     const screen = screenSize();
     note.style.left = `${(x * screen.w).toFixed(1)}px`;
     note.style.top = `${(y * screen.h).toFixed(1)}px`;
     note.classList.toggle("dim", dim);
+  }
+
+  // A picture's height is only known once it loads, so lay the wall out again then.
+  let relayoutQueued = false;
+  function queueRelayout() {
+    if (relayoutQueued) return;
+    relayoutQueued = true;
+    requestAnimationFrame(() => {
+      relayoutQueued = false;
+      renderWall();
+    });
   }
 
   function renderWall() {
@@ -308,7 +343,7 @@
 
     const container = $("#notes");
     const existing = new Map([...container.children].map((node) => [node.dataset.id, node]));
-    const liked = readSet(LIKED_KEY);
+    const notes = [];
     [...posts].reverse().forEach((post) => {
       let note = existing.get(post.id);
       if (!note) {
@@ -317,6 +352,13 @@
         requestAnimationFrame(() => requestAnimationFrame(() => note.classList.add("in")));
       }
       existing.delete(post.id);
+      notes.push([note, post]);
+    });
+    existing.forEach((node) => node.remove());
+    layoutWall();
+
+    const liked = readSet(LIKED_KEY);
+    notes.forEach(([note, post]) => {
       placeNote(note, post);
       updateNoteActions(note, post, liked);
       if (post.id === state.fresh) {
@@ -327,7 +369,6 @@
         setTimeout(() => note.classList.remove("fresh"), 2200);
       }
     });
-    existing.forEach((node) => node.remove());
   }
 
   // ---------- likes ----------
@@ -483,35 +524,66 @@
     setView(s, window.innerWidth / 2 - x * screen.w * s, window.innerHeight / 2 - y * screen.h * s, true);
   }
 
-  // The nearest spot to (x, y) where a note of `size` (wall px) doesn't overlap any other note:
-  // (x, y) itself if it's free, otherwise rings spiralling outward from it.
+  // The nearest point to (ox, oy) (wall px) where a box of `size`, centered there, clears every box
+  // in `boxes` ({ cx, cy, w, h }) by NOTE_GAP: the point itself if it's free, otherwise rings spiralling out.
+  function nearestFree(ox, oy, size, boxes) {
+    const fits = (cx, cy) =>
+      boxes.every(
+        (box) => Math.abs(box.cx - cx) >= (box.w + size.w) / 2 + NOTE_GAP || Math.abs(box.cy - cy) >= (box.h + size.h) / 2 + NOTE_GAP,
+      );
+    if (fits(ox, oy)) return { cx: ox, cy: oy };
+    for (let radius = 12; radius < 6000; radius += 12) {
+      const steps = Math.ceil((2 * Math.PI * radius) / 12);
+      for (let i = 0; i < steps; i += 1) {
+        const angle = (i / steps) * 2 * Math.PI;
+        const cx = ox + radius * Math.cos(angle);
+        const cy = oy + radius * Math.sin(angle);
+        if (fits(cx, cy)) return { cx, cy };
+      }
+    }
+    return { cx: ox, cy: oy };
+  }
+
+  // The nearest spot to (x, y) (screens) where a note of `size` (wall px) doesn't overlap any post
+  // where it's shown on the wall.
   function findOpenSpot(x, y, size = { w: 220, h: 60 }) {
     const screen = screenSize();
     const boxes = [...$("#notes").children]
       .map((node) => {
         const post = postById(node.dataset.id);
         if (!post) return null;
-        const [px, py] = (state.arranged && state.meaning.get(post.id)) || [post.x, post.y];
+        const [px, py] = state.layout.get(post.id) || basePosition(post);
         return { cx: px * screen.w, cy: py * screen.h, w: node.offsetWidth, h: node.offsetHeight };
       })
       .filter(Boolean);
-    const fits = (cx, cy) =>
-      boxes.every(
-        (box) => Math.abs(box.cx - cx) > (box.w + size.w) / 2 + NOTE_GAP || Math.abs(box.cy - cy) > (box.h + size.h) / 2 + NOTE_GAP,
-      );
-    const ox = x * screen.w;
-    const oy = y * screen.h;
-    if (fits(ox, oy)) return { x, y };
-    for (let radius = 24; radius < 3200; radius += 24) {
-      const steps = Math.ceil((2 * Math.PI * radius) / 24);
-      for (let i = 0; i < steps; i += 1) {
-        const angle = (i / steps) * 2 * Math.PI;
-        const cx = ox + radius * Math.cos(angle);
-        const cy = oy + radius * Math.sin(angle);
-        if (fits(cx, cy)) return { x: cx / screen.w, y: cy / screen.h };
-      }
+    const spot = nearestFree(x * screen.w, y * screen.h, size, boxes);
+    return { x: spot.cx / screen.w, y: spot.cy / screen.h };
+  }
+
+  // How big a post will be on the wall: build it out of sight, wait for its picture, measure it.
+  async function measurePost(post) {
+    // Its own hidden layer, so the wall redrawing meanwhile can't take it away.
+    let layer = document.getElementById("measure");
+    if (!layer) {
+      layer = element("div", "notes");
+      layer.id = "measure";
+      layer.style.visibility = "hidden";
+      layer.setAttribute("aria-hidden", "true");
+      document.body.append(layer);
     }
-    return { x, y };
+    const probe = buildNote({ id: "measuring", ...post });
+    layer.append(probe);
+    const image = probe.querySelector("img");
+    if (image && !image.complete) {
+      await new Promise((resolve) => {
+        image.addEventListener("load", resolve, { once: true });
+        image.addEventListener("error", resolve, { once: true });
+        setTimeout(resolve, 4000);
+      });
+    }
+    const size = { w: probe.offsetWidth, h: probe.offsetHeight };
+    probe.remove();
+    return size;
   }
 
   // A second click on the spot the composer belongs to (within a few px) puts it away.
@@ -806,8 +878,11 @@
     $("#post").disabled = true;
     setComposerStatus("Putting it up…");
     try {
-      const x = Number(state.composer.x.toFixed(4));
-      const y = Number(state.composer.y.toFixed(4));
+      // Never on top of another post: it goes up at the nearest open spot to where you clicked.
+      const size = await measurePost({ text, image, gif, audio, peaks });
+      const open = findOpenSpot(state.composer.x, state.composer.y, size);
+      const x = Number(clamp(open.x, -POSITION_LIMIT, POSITION_LIMIT).toFixed(4));
+      const y = Number(clamp(open.y, -POSITION_LIMIT, POSITION_LIMIT).toFixed(4));
       const id = await Store.add({ wall: state.wallId, text, image, gif, audio, peaks, x, y });
       resetDraft();
       closeComposer();
