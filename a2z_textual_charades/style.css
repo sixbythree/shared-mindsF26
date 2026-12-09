@@ -327,6 +327,10 @@ button:focus-visible {
   100% { opacity: 0; transform: translate(-50%, -200%) scale(1); }
 }
 
+.rules[hidden] {
+  display: none;
+}
+
 .rules {
   display: grid;
   gap: 0.4rem;

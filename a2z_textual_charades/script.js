@@ -17,6 +17,10 @@ const options = new URLSearchParams(location.search);
 const LOCAL_GUESSER_MODEL = options.get("model") ?? "gemma4:latest";
 // Playtesters said the instructions weren't needed, so the tour only shows on a first game.
 const ALWAYS_SHOW_TUTORIAL = options.get("tutorial") === "always";
+// The "Clock" choice (one clock for the game, or a clock for each word) is hidden on the start screen for now.
+// Set to true to bring it back.
+const SHOW_CLOCK_CHOICE = false;
+document.querySelector("#clock-choice").hidden = !SHOW_CLOCK_CHOICE;
 
 const GUESSER_CHOICE = ["browser", "ollama", "cloud"].includes(options.get("guesser")) ? options.get("guesser") : "auto";
 // The guesser in the browser: SmolLM2-1.7B on WebGPU, the same setup as the A2Z "Ask the Syllabus"
@@ -890,7 +894,8 @@ function loadSettings() {
   } catch {
     // Private windows can block storage; the defaults are used.
   }
-  const mode = saved.mode in TIME_CHOICES ? saved.mode : defaults.mode;
+  // While the clock choice is hidden, every game uses one clock (even if this browser saved "a clock for each word").
+  const mode = SHOW_CLOCK_CHOICE && saved.mode in TIME_CHOICES ? saved.mode : defaults.mode;
   return {
     category: saved.category === "all" || saved.category in CATEGORIES ? saved.category : defaults.category,
     mode,

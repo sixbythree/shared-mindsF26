@@ -113,7 +113,8 @@
           <legend class="eyebrow">Words</legend>
           <div class="choices" id="category-choices"></div>
         </fieldset>
-        <fieldset>
+        <!-- Hidden for now (Dec 9): shown again when SHOW_CLOCK_CHOICE is true in script.js. -->
+        <fieldset id="clock-choice" hidden>
           <legend class="eyebrow">Clock</legend>
           <div class="choices">
             <label><input type="radio" name="mode" value="total" checked><span>One clock for the game</span></label>
@@ -135,7 +136,8 @@
         </fieldset>
       </div>
 
-      <details class="rules">
+      <!-- Hidden for now (Dec 9): the "Next clue wins" card shows the points during play. Remove `hidden` to bring it back. -->
+      <details class="rules" hidden>
         <summary>How points work</summary>
         <p>A word is worth <strong>5</strong> if the machine gets it from your first clue, and <strong>1 less</strong> for each extra clue (never below 1).</p>
         <p>Harder difficulty means fewer guesses from the machine, so it multiplies your points: Easy ×1, Medium ×2, Hard ×3. A word pays at the easiest difficulty you used on it.</p>
