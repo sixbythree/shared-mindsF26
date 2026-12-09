@@ -466,7 +466,7 @@
     try {
       if (missing.length) {
         setArrangeStatus("Reading the wall…");
-        showMeaningNote(`Arranging by meaning: reading ${written.length} answers to see what each one says…`, "loading");
+        showMeaningNote("Arranging by meaning…", "loading");
         for (let i = 0; i < missing.length; i += 40) {
           const batch = missing.slice(i, i + 40);
           const vectors = await getEmbeddings(batch.map((post) => `passage: ${post.text}`));
@@ -487,13 +487,12 @@
     }
   }
 
-  // Under the prompt: what Arrange by meaning is doing. While it reads, a pulsing dot and the posts
-  // breathe; when it's done, a line says what changed, then fades away.
+  // Under the prompt: what Arrange by meaning is doing. While it reads, a small spinning ring;
+  // when it's done, a line says what changed, then fades away.
   let meaningNoteTimer = null;
   function showMeaningNote(text, kind) {
     const note = $("#meaningNote");
     clearTimeout(meaningNoteTimer);
-    $("#notes").classList.toggle("reading", kind === "loading");
     if (!text) {
       note.hidden = true;
       return;
