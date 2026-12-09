@@ -167,7 +167,8 @@ auth.onAuthStateChanged(async (user) => {
   currentUser = user;
   signedOutSection.hidden = Boolean(user);
   signedInSection.hidden = !user;
-  authStatus.textContent = user ? `Signed in as ${user.email}` : "";
+  // "Playing as …" already says who's signed in.
+  authStatus.textContent = "";
   game.usedTargets = new Set();
   if (!user) return;
   game.playedWordsLoading = loadPlayedWords(user.uid);
@@ -695,16 +696,13 @@ function renderEngineStatus() {
     checking: "checking for a local model…",
     browser: "SmolLM2-1.7B in your browser",
     local: `${LOCAL_GUESSER_MODEL} on this computer`,
-    cloud: "gpt-4o-mini on OpenAI's servers",
+    cloud: "gpt-4o-mini online",
   }[engines.guesser];
-  if (engines.smol === "loading") guesser += ` (SmolLM2 downloading into your browser… ${Math.round(engines.smolProgress * 100)}%)`;
-  const embeddings = {
-    loading: `loading in your browser… ${Math.round(engines.progress * 100)}%`,
-    browser: "in your browser",
-    cloud: "on Replicate's servers",
-  }[engines.embeddings];
+  // Short on purpose: playtesters found the start screen wordy. The closeness map only shows while it loads.
+  if (engines.smol === "loading") guesser += ` · a faster one is downloading (${Math.round(engines.smolProgress * 100)}%)`;
+  const map = engines.embeddings === "loading" ? ` · map loading (${Math.round(engines.progress * 100)}%)` : "";
   engineStatusEls.forEach((element) => {
-    element.textContent = `Guesser: ${guesser} · Closeness map: ${embeddings}`;
+    element.textContent = `Guesser: ${guesser}${map}`;
   });
 }
 
@@ -722,6 +720,21 @@ async function runModel(body) {
   return prediction;
 }
 
+// Desktop: the board fills the space between the HUD and the clue form, so the secret word is never
+// hidden behind the form on a short window. Phones keep the full-screen board.
+const hudEl = document.querySelector(".hud");
+function fitBoard() {
+  if (innerWidth <= 860) {
+    board.style.top = board.style.bottom = "";
+  } else {
+    board.style.top = `${Math.round(hudEl.getBoundingClientRect().bottom + 8)}px`;
+    board.style.bottom = `${Math.round(innerHeight - clueForm.getBoundingClientRect().top + 8)}px`;
+  }
+  if (game.guesses.size > 0) layoutGuesses(DIFFICULTIES[settings.difficulty].resolution);
+}
+new ResizeObserver(fitBoard).observe(clueForm);
+window.addEventListener("resize", fitBoard);
+
 function layoutGuesses(resolution) {
   // The secret word itself is shown by the center marker, so it never gets its own label.
   const guesses = [...game.guesses].filter(([word]) => !sameWord(word, game.target));
@@ -730,7 +743,8 @@ function layoutGuesses(resolution) {
   const min = Math.min(...similarities);
   const max = Math.max(...similarities);
   const spread = 0.45 + resolution * 0.055;
-  const maxRadius = Math.min(board.clientWidth, board.clientHeight) * 0.46;
+  // Radius 1 is the outer ring. Width and height scale separately, so a wide, short board spreads guesses sideways.
+  boardScale = { x: board.clientWidth * 0.46, y: board.clientHeight * 0.46 };
   const placed = [labelBox(0, 0, targetMarker)];
 
   for (const [word, guess] of guesses) {
@@ -746,7 +760,7 @@ function layoutGuesses(resolution) {
       guess.jitter = (Math.random() - 0.5) * 0.12 * resolution / 10;
       board.append(element);
     }
-    const radius = maxRadius * (0.24 + (1 - closeness + guess.jitter) * 0.76 * spread);
+    const radius = 0.24 + (1 - closeness + guess.jitter) * 0.76 * spread;
     guess.angle ??= findOpenAngle(radius, element, placed);
     const box = labelBox(guess.angle, radius, element);
     placed.push(box);
@@ -758,10 +772,12 @@ function layoutGuesses(resolution) {
   }
 }
 
+let boardScale = { x: 1, y: 1 };
+
 function labelBox(angle, radius, element) {
   return {
-    x: Math.cos(angle) * radius,
-    y: Math.sin(angle) * radius * 0.82,
+    x: Math.cos(angle) * radius * boardScale.x,
+    y: Math.sin(angle) * radius * boardScale.y,
     width: element.offsetWidth + 16,
     height: element.offsetHeight + 8,
   };
@@ -913,9 +929,9 @@ function renderModeNote() {
   startForm.querySelectorAll('input[name="start-difficulty"]').forEach((input) => {
     input.checked = input.value === settings.difficulty;
   });
-  modeNote.textContent = settings.mode === "per-word"
-    ? `${WORDS_PER_GAME} words, ${settings.seconds} seconds each. When a word's clock runs out, the next one comes.`
-    : `As many words as you can in ${settings.seconds} seconds.`;
+  // The buttons already say the time; per-word games also need the word count.
+  modeNote.textContent = settings.mode === "per-word" ? `${WORDS_PER_GAME} words.` : "";
+  modeNote.hidden = !modeNote.textContent;
 }
 
 // One pill-shaped radio button.
