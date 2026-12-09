@@ -39,26 +39,26 @@
     <div class="points-explainer">
       <div>
         <h3>Points</h3>
-        <p>A word is worth <strong>5</strong> if the machine gets it from your first clue, and <strong>1 less</strong> for each extra clue (never below 1). Then the resolution multiplier is applied.</p>
+        <p>A word is worth <strong>5</strong> if the machine gets it from your first clue, and <strong>1 less</strong> for each extra clue (never below 1). Then the difficulty multiplier is applied.</p>
       </div>
-      <div class="points-table" role="table" aria-label="Points by clues used and resolution">
-        <div role="row" class="points-row head"><span role="columnheader">Clues used</span><span role="columnheader">Res 1 (×3)</span><span role="columnheader">Res 5 (×2.1)</span><span role="columnheader">Res 10 (×1)</span></div>
+      <div class="points-table" role="table" aria-label="Points by clues used and difficulty">
+        <div role="row" class="points-row head"><span role="columnheader">Clues used</span><span role="columnheader">Hard (×3)</span><span role="columnheader">Medium (×2)</span><span role="columnheader">Easy (×1)</span></div>
         <div id="points-rows"></div>
       </div>
     </div>
 
     <div class="resolution-demo">
-      <h3>Resolution</h3>
-      <p>Resolution controls how many guesses come back and how freely the model wanders. Low resolution is harder (fewer, more predictable guesses), so it pays more. Each word uses the highest resolution you set on it.</p>
-      <div class="resolution-row">
-        <label for="demo-resolution">Resolution</label>
-        <input id="demo-resolution" type="range" min="1" max="10" value="3">
-        <output id="demo-resolution-value">3</output>
+      <h3>Difficulty</h3>
+      <p>Difficulty controls how many guesses come back and how freely the model wanders. Hard is fewer, more predictable guesses, so it pays more. A word pays at the easiest difficulty you used on it.</p>
+      <div id="demo-difficulty" class="choices" role="radiogroup" aria-label="Difficulty">
+        <label><input type="radio" name="demo-difficulty" value="9"><span>Easy</span></label>
+        <label><input type="radio" name="demo-difficulty" value="5"><span>Medium</span></label>
+        <label><input type="radio" name="demo-difficulty" value="1" checked><span>Hard</span></label>
       </div>
       <div class="resolution-facts">
-        <div><span class="hud-label">Guesses</span><strong id="demo-count">9</strong></div>
-        <div><span class="hud-label">Temperature</span><strong id="demo-temp">0.56</strong></div>
-        <div><span class="hud-label">Multiplier</span><strong id="demo-mult">×2.6</strong></div>
+        <div><span class="hud-label">Guesses</span><strong id="demo-count">5</strong></div>
+        <div><span class="hud-label">Temperature</span><strong id="demo-temp">0.32</strong></div>
+        <div><span class="hud-label">Multiplier</span><strong id="demo-mult">×3</strong></div>
       </div>
       <p class="muted small">Temperature is how much randomness the language model is allowed. At 0 it always picks its most likely answer; higher values let less likely words through.</p>
     </div>
@@ -104,7 +104,7 @@
         <span class="pipe-tag" data-clue="1">Board</span>
         <h3>Place the guesses</h3>
         <p>More similar guesses sit closer to the center and are drawn bigger. If a guess <em>is</em> your word, you win the points.</p>
-        <code>"cat" is a guess after 1 clue at resolution 3 → 5 × 2.6 = +13</code>
+        <code>"cat" is a guess after 1 clue on Hard → 5 × 3 = +15</code>
       </li>
     </ol>
   </section>

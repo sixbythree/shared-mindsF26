@@ -49,18 +49,19 @@ function cleanWord(text) {
   return text.trim().toLowerCase();
 }
 
-// ---------- 01 · Rules: points table and resolution ----------
+// ---------- 01 · Rules: points table and difficulty ----------
 
 const guessCount = (resolution) => 3 + resolution * 2;
 const guessTemperature = (resolution) => Math.round((0.2 + resolution * 0.12) * 100) / 100;
-const heatMultiplier = (resolution) => 1 + (10 - resolution) * 2 / 9;
+// Each difficulty is a resolution number under the hood (same as script.js): Hard 1, Medium 5, Easy 9.
+const heatMultiplier = (resolution) => ({ 1: 3, 5: 2, 9: 1 })[resolution] ?? 1;
 const cluePoints = (clues) => Math.max(1, 6 - clues);
 
 document.querySelector("#points-rows").replaceChildren(...[1, 2, 3, 4, 5, 6].map((clues) => {
   const row = document.createElement("div");
   row.className = "points-row";
   row.setAttribute("role", "row");
-  const cells = [clues === 6 ? "6–8" : String(clues), ...[1, 5, 10].map((resolution) => String(Math.round(cluePoints(clues) * heatMultiplier(resolution))))];
+  const cells = [clues === 6 ? "6–8" : String(clues), ...[1, 5, 9].map((resolution) => String(Math.round(cluePoints(clues) * heatMultiplier(resolution))))];
   row.replaceChildren(...cells.map((text) => {
     const cell = document.createElement("span");
     cell.setAttribute("role", "cell");
@@ -70,15 +71,14 @@ document.querySelector("#points-rows").replaceChildren(...[1, 2, 3, 4, 5, 6].map
   return row;
 }));
 
-const demoResolution = document.querySelector("#demo-resolution");
+const demoDifficulty = document.querySelector("#demo-difficulty");
 function renderResolution() {
-  const resolution = Number(demoResolution.value);
-  document.querySelector("#demo-resolution-value").textContent = String(resolution);
+  const resolution = Number(demoDifficulty.querySelector("input:checked").value);
   document.querySelector("#demo-count").textContent = String(guessCount(resolution));
   document.querySelector("#demo-temp").textContent = String(guessTemperature(resolution));
-  document.querySelector("#demo-mult").textContent = `×${heatMultiplier(resolution).toFixed(1)}`;
+  document.querySelector("#demo-mult").textContent = `×${heatMultiplier(resolution)}`;
 }
-demoResolution.addEventListener("input", renderResolution);
+demoDifficulty.addEventListener("change", renderResolution);
 renderResolution();
 
 // ---------- 02 · Pipeline: fill the example with real numbers ----------

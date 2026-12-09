@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Textual charades: describe a secret word without saying it and watch a machine guess through embeddings.">
-  <title>Textual Charades — Shared Minds</title>
+  <title>Textual Charades — A2Z</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
@@ -12,7 +12,6 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js" defer></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js" defer></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js" defer></script>
-  <!-- Shares the Firebase config with the Shared Minds version (same project). -->
   <script src="../a06_textual_charades/firebase-config.js" defer></script>
   <script src="words.js" defer></script>
   <script src="script.js" defer></script>
@@ -26,13 +25,13 @@
   </div>
 
   <header class="hud">
-    <a class="back-link" href="https://www.six-hq.com/itp/semester-3/a2z/07-final-proposal">&larr; Back to the post</a>
+    <a class="back-link" href="https://www.six-hq.com/itp/semester-3/a2z/08-final-project">&larr; Back to the post</a>
     <div class="hud-card">
       <span class="hud-label">Secret word</span>
       <strong id="target-word" class="target-word">—</strong>
     </div>
     <div class="hud-card">
-      <span class="hud-label">Time</span>
+      <span id="timer-label" class="hud-label">Time</span>
       <strong id="timer" class="hud-value">:90</strong>
     </div>
     <div class="hud-card worth-card" title="Points you get if the machine says the word after your next clue">
@@ -57,6 +56,12 @@
 
   <aside id="side-panel" class="side-panel">
     <button id="players-close" class="players-close secondary" type="button" aria-label="Hide players">&times;</button>
+    <!-- Clue lens: the clue's nearest words in embedding space, and where the secret word ranks. -->
+    <section id="lens" class="lens" hidden aria-live="polite">
+      <h2 id="lens-title">Words closest to your clue</h2>
+      <ol id="lens-list" class="lens-list"></ol>
+      <p class="muted small-note">Ranked by embedding similarity to the clue, out of the game’s words and this round’s guesses. Click a clue to see its list.</p>
+    </section>
     <section>
       <h2>Players</h2>
       <ol id="leaderboard" class="leaderboard"><li class="muted">Loading…</li></ol>
@@ -72,20 +77,26 @@
 
   <form id="clue-form" class="clue-form">
     <ol id="clue-trail" class="clue-trail" aria-label="Clues given this round"></ol>
+    <p class="trail-note">Each guess on the board has a square in the color of the clue that led to it.</p>
+    <p id="lens-line" class="lens-line" hidden></p>
     <p id="hint" class="hint" aria-live="polite" hidden></p>
     <div class="clue-row">
       <button id="hint-button" type="button" class="secondary" disabled title="Get a hint for this word">Hint</button>
       <label class="visually-hidden" for="clue">Your clue</label>
-      <input id="clue" name="clue" maxlength="40" autocomplete="off" placeholder="Describe it without saying it…" disabled>
+      <input id="clue" name="clue" maxlength="40" autocomplete="off" placeholder="Describe it in a few words…" disabled>
       <button id="clue-button" type="submit" disabled>Enter</button>
       <button id="skip-button" type="button" class="secondary" disabled>Skip</button>
     </div>
-    <div class="resolution-row">
-      <label for="resolution">Resolution</label>
-      <input id="resolution" type="range" min="1" max="10" value="5">
-      <output id="resolution-value" for="resolution">5</output>
-      <span class="muted" id="resolution-note"></span>
-    </div>
+    <!-- Difficulty: how many guesses the machine makes per clue. Harder pays more. -->
+    <fieldset class="difficulty-row">
+      <legend>Difficulty</legend>
+      <div class="choices" id="difficulty-choices">
+        <label><input type="radio" name="difficulty" value="easy"><span>Easy ×1</span></label>
+        <label><input type="radio" name="difficulty" value="medium" checked><span>Medium ×2</span></label>
+        <label><input type="radio" name="difficulty" value="hard"><span>Hard ×3</span></label>
+      </div>
+      <span class="muted" id="difficulty-note"></span>
+    </fieldset>
     <p id="status" class="status" role="status" aria-live="polite"></p>
     <p class="engine-status"></p>
   </form>
@@ -94,17 +105,44 @@
     <form id="start-form" class="overlay-card">
       <p class="eyebrow">A2Z · Final project</p>
       <h1>Textual<br>Charades</h1>
-      <p>You get a secret word. Type clues without saying it. The machine guesses, and every guess lands on the board by how close its <em>embedding</em> is to the secret word. Get the machine to say your word before time runs out.</p>
-      <div class="rules">
-        <p class="eyebrow">How points work</p>
-        <ul>
-          <li>A word is worth <strong>5</strong> if the machine gets it from your first clue, then <strong>1 less</strong> for each extra clue (never below 1).</li>
-          <li><strong>Lower resolution</strong> means fewer, safer guesses, so it's harder and multiplies your points: <strong>×3</strong> at 1, down to ×1 at 10. Each word uses the highest resolution you set on it.</li>
-          <li>Skipping scores 0. The <strong>Next clue wins</strong> box always shows what you'd get right now.</li>
-        </ul>
+      <p>Get the machine to say your secret word, without saying it yourself.</p>
+
+      <!-- Game settings, remembered in this browser. -->
+      <div class="setup">
+        <fieldset>
+          <legend class="eyebrow">Words</legend>
+          <div class="choices" id="category-choices"></div>
+        </fieldset>
+        <fieldset>
+          <legend class="eyebrow">Clock</legend>
+          <div class="choices">
+            <label><input type="radio" name="mode" value="total" checked><span>One clock for the game</span></label>
+            <label><input type="radio" name="mode" value="per-word"><span>A clock for each word</span></label>
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend class="eyebrow">Time</legend>
+          <div class="choices" id="time-choices"></div>
+          <p id="mode-note" class="muted small-note"></p>
+        </fieldset>
+        <fieldset>
+          <legend class="eyebrow">Difficulty</legend>
+          <div class="choices">
+            <label><input type="radio" name="start-difficulty" value="easy"><span>Easy</span></label>
+            <label><input type="radio" name="start-difficulty" value="medium" checked><span>Medium</span></label>
+            <label><input type="radio" name="start-difficulty" value="hard"><span>Hard</span></label>
+          </div>
+        </fieldset>
       </div>
+
+      <details class="rules">
+        <summary>How points work</summary>
+        <p>A word is worth <strong>5</strong> if the machine gets it from your first clue, and <strong>1 less</strong> for each extra clue (never below 1).</p>
+        <p>Harder difficulty means fewer guesses from the machine, so it multiplies your points: Easy ×1, Medium ×2, Hard ×3. A word pays at the easiest difficulty you used on it.</p>
+        <p>Skipping scores 0. The <strong>Next clue wins</strong> box shows what you'd get right now.</p>
+      </details>
       <p class="engine-status"></p>
-      <p><a class="text-link" href="how-it-works.html">How it works, with live embedding demos &rarr;</a></p>
+      <p><a class="text-link" href="how-it-works.html">How the machine guesses, step by step &rarr;</a></p>
       <div id="signed-out" class="auth-section">
         <button id="sign-in-button" type="button">Sign in with Google</button>
       </div>
@@ -139,6 +177,9 @@
       <p class="eyebrow">Time's up</p>
       <h1 id="final-score">0 points</h1>
       <p id="final-detail" class="muted"></p>
+      <!-- Every word this game, with each clue's closeness to the word. -->
+      <p class="muted small-note">Bars: how close each clue is to the word in meaning. #: where the word ranked in that clue’s list of closest words. Points come from the machine saying the word.</p>
+      <ol id="recap" class="recap" aria-label="Words this game"></ol>
       <button id="again-button" type="button">Play again</button>
       <a class="text-link" href="how-it-works.html">How does the machine decide? &rarr;</a>
     </div>

@@ -94,7 +94,7 @@ button:focus-visible {
 .eyebrow,
 .hud-label,
 .side-panel h2,
-.resolution-row label {
+.difficulty-row legend {
   margin: 0;
   color: var(--faint);
   font-size: 0.68rem;
@@ -225,6 +225,14 @@ button:focus-visible {
 }
 
 
+/* The closest guess so far. */
+.guess.closest {
+  font-weight: 500;
+  text-decoration: underline;
+  text-decoration-color: var(--clue);
+  text-underline-offset: 0.25em;
+}
+
 @keyframes appear {
   from { opacity: 0; filter: blur(4px); }
 }
@@ -329,11 +337,10 @@ button:focus-visible {
   line-height: 1.45;
 }
 
-.rules ul {
-  display: grid;
-  gap: 0.35rem;
-  margin: 0;
-  padding-left: 1.1rem;
+.rules summary {
+  color: var(--muted);
+  font-weight: 500;
+  cursor: pointer;
 }
 
 .rules strong {
@@ -589,6 +596,212 @@ button:focus-visible {
   margin-top: 1.8rem;
 }
 
+/* Clue lens: a clue's nearest words, with the secret word highlighted. */
+.lens[hidden] {
+  display: none;
+}
+
+.lens h2 {
+  color: var(--text);
+  letter-spacing: 0.04em;
+  text-transform: none;
+  font-size: 0.85rem;
+}
+
+.lens-list {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0 0 0.6rem;
+  padding: 0;
+  list-style: none;
+  font-size: 0.85rem;
+}
+
+.lens-list li {
+  display: grid;
+  grid-template-columns: 2.1rem 1fr auto;
+  align-items: center;
+  column-gap: 0.4rem;
+  row-gap: 0.2rem;
+  padding: 0.2rem 0.4rem;
+  border-radius: 0.5rem;
+}
+
+.lens-rank {
+  color: var(--faint);
+  font-variant-numeric: tabular-nums;
+}
+
+.lens-word {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35em;
+  min-width: 0;
+}
+
+.lens-word.guessed::before {
+  content: "";
+  width: 0.55em;
+  height: 0.55em;
+  background: var(--clue);
+}
+
+.lens-word small {
+  color: var(--muted);
+  font-size: 0.7rem;
+}
+
+.lens-value {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.lens-bar {
+  grid-column: 2 / 4;
+  height: 3px;
+  border-radius: 3px;
+  background: linear-gradient(to right, var(--faint) var(--fill), var(--line) var(--fill));
+}
+
+/* The secret word's row, in the selected clue's color. */
+.lens-list li.target {
+  background: var(--six-white);
+  font-weight: 600;
+}
+
+.lens-list li.target .lens-bar {
+  background: linear-gradient(to right, var(--clue) var(--fill), var(--line) var(--fill));
+}
+
+.lens-list li.target .lens-rank {
+  color: var(--text);
+}
+
+.lens-list li.far {
+  margin-top: 0.9rem;
+  position: relative;
+}
+
+.lens-list li.far::before {
+  content: "⋯";
+  position: absolute;
+  top: -1.05rem;
+  left: 0.6rem;
+  color: var(--faint);
+}
+
+.lens .small-note {
+  font-size: 0.72rem;
+  line-height: 1.4;
+}
+
+/* One line under the clues (the only lens view on phones, where the side panel is hidden). */
+.lens-line {
+  margin: -0.3rem 0 0.6rem;
+  font-size: 0.8rem;
+}
+
+.lens-line[hidden] {
+  display: none;
+}
+
+.clue-trail li {
+  cursor: pointer;
+}
+
+/* Recap on the game-over card */
+#game-over .overlay-card {
+  width: min(100%, 36rem);
+}
+
+.recap {
+  display: grid;
+  gap: 0.6rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.recap[hidden] {
+  display: none;
+}
+
+.recap-word {
+  padding: 0.8rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+}
+
+.recap-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 0.5rem;
+}
+
+.recap-head strong {
+  font-weight: 600;
+}
+
+.recap-head span {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.recap-word.solved .recap-head span {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.recap-clues {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.8rem;
+}
+
+.recap-clues li {
+  display: grid;
+  grid-template-columns: minmax(0, 11rem) 1fr auto;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.recap-chip {
+  justify-self: start;
+  max-width: 100%;
+  overflow: hidden;
+  padding: 0.15rem 0.6rem;
+  border-radius: 999px;
+  background: var(--clue);
+  color: #ffffff;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.recap-bar {
+  height: 4px;
+  border-radius: 4px;
+  background: linear-gradient(to right, var(--clue) var(--fill, 0%), var(--line) var(--fill, 0%));
+}
+
+.recap-number {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.recap-said {
+  margin-top: 0.45rem !important;
+  font-size: 0.8rem;
+}
+
+.clue-trail li.selected {
+  box-shadow: 0 0 0 2px var(--six-white), 0 0 0 4px var(--clue);
+}
+
 .leaderboard,
 .round-feed {
   display: grid;
@@ -676,25 +889,106 @@ button:focus-visible {
 }
 
 .clue-row,
-.resolution-row {
+.difficulty-row {
   display: flex;
   align-items: center;
   gap: 0.5rem;
 }
 
-.resolution-row {
+fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+/* legend can't be a flex item, so it floats into the row. */
+.difficulty-row {
+  flex-wrap: wrap;
   margin-top: 0.8rem;
   font-size: 0.8rem;
 }
 
-.resolution-row input {
-  flex: 1;
-  accent-color: var(--text);
+.difficulty-row legend {
+  float: left;
+  margin-right: 0.25rem;
 }
 
-.resolution-row output {
-  min-width: 1.4rem;
-  font-weight: 600;
+/* Pill radio buttons (difficulty, and the start-screen settings). */
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.choices label {
+  position: relative;
+  cursor: pointer;
+}
+
+.choices input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.choices span {
+  display: inline-block;
+  padding: 0.35rem 0.8rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  font-size: 0.8rem;
+  transition: background 0.2s var(--ease), color 0.2s var(--ease);
+}
+
+.choices label:hover span {
+  border-color: var(--faint);
+}
+
+.choices input:checked + span {
+  border-color: var(--text);
+  background: var(--text);
+  color: #ffffff;
+}
+
+.choices input:focus-visible + span {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+
+.setup {
+  display: grid;
+  gap: 0.8rem;
+}
+
+.setup legend {
+  margin-bottom: 0.35rem;
+}
+
+.setup .small-note {
+  margin-top: 0.35rem;
+}
+
+/* Explains the guess colors; only shown once there are clues. */
+.trail-note {
+  margin: -0.35rem 0 0.6rem;
+  color: var(--faint);
+  font-size: 0.72rem;
+}
+
+.clue-trail:empty + .trail-note {
+  display: none;
+}
+
+/* After 3 missed clues, Skip glows so players know it's an option. */
+#skip-button.nudge {
+  border-color: var(--six-orange);
+  color: var(--six-orange);
+  animation: nudge 1.6s var(--ease) infinite;
+}
+
+@keyframes nudge {
+  50% { box-shadow: 0 0 0 4px rgb(255 65 0 / 18%); }
 }
 
 .status {
@@ -742,6 +1036,28 @@ button:focus-visible {
   font-size: 0.95rem;
   line-height: 1.55;
   box-shadow: 0 30px 80px rgb(0 0 0 / 12%);
+}
+
+/* On wide screens the start card splits in two, so it fits a laptop window without scrolling:
+   title, sign-in and Start on the left, the settings on the right. */
+@media (min-width: 860px) {
+  #start-form {
+    width: min(100%, 58rem);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+    grid-template-rows: repeat(9, auto) 1fr;
+    column-gap: clamp(1.5rem, 4vw, 3rem);
+    align-content: start;
+  }
+
+  #start-form > * {
+    grid-column: 1;
+  }
+
+  #start-form > .setup {
+    grid-column: 2;
+    grid-row: 1 / -1;
+    align-self: center;
+  }
 }
 
 .overlay-card h1 {
@@ -848,7 +1164,7 @@ button:focus-visible {
     flex: 1;
   }
 
-  #resolution-note {
+  #difficulty-note {
     flex-basis: 100%;
   }
 
@@ -894,6 +1210,7 @@ button:focus-visible {
 
 @media (prefers-reduced-motion: reduce) {
   .board.thinking .target-marker,
+  #skip-button.nudge,
   .rings span {
     animation: none;
   }
