@@ -700,6 +700,32 @@ svg {
   box-shadow: 0 0 0 3px rgb(201 41 106 / 18%);
 }
 
+/* While the field is empty, a thicker magenta bar blinks at the start of it, waiting for you to type.
+   Once you type, the normal caret (also magenta) takes over. */
+.field textarea:placeholder-shown {
+  caret-color: transparent;
+  text-indent: 9px;
+}
+
+.field:has(textarea:placeholder-shown)::before {
+  content: "";
+  position: absolute;
+  left: 14px;
+  top: 50%;
+  width: 2px;
+  height: 20px;
+  margin-top: -10px;
+  border-radius: 1px;
+  background: var(--magenta);
+  pointer-events: none;
+  animation: caret-blink 1.06s steps(1, end) infinite;
+}
+
+@keyframes caret-blink {
+  0% { opacity: 1; }
+  50% { opacity: 0; }
+}
+
 /* When the composer opens, the glow pulses once so your eye lands on the field. */
 .composer.opening .field:focus-within {
   animation: field-ready 0.9s ease-out;
