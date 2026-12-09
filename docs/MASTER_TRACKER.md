@@ -121,7 +121,7 @@
   - [x] Posting needs a Google sign-in (user decision 2026-12-09): Post asks for it and keeps the draft; "Sign in" / "Name · Sign out" top right; authorship in private `oneWallOwners` (only the author can read), posts stay anonymous; rules deployed after the user pushed the code; an unsigned write is refused (403)
   - [ ] Try a real signed-in post on the live wall (Google popup not testable here)
   - [ ] Decide whether likes and comments need a sign-in too
-  - [x] Arrange by meaning shows what it's doing: line under the prompt with a pulsing dot while reading, posts breathe, then a line that fades (`0bd8e5a`)
+  - [x] Arrange by meaning shows what it's doing: a small spinning magenta ring under the prompt while reading (text for screen readers only), then a line that fades (`0bd8e5a`, `0aa7508`)
 
 - [ ] 13 Reactions (A13), due 2026-12-09
   - [x] Playtest notes (`a12_one_wall/one-wall-playtest.svg`, 12/2/26, five testers) on the portfolio post with a per-tester list; User 1 is Raven
