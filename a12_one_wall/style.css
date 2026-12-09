@@ -694,10 +694,6 @@ svg {
   caret-color: var(--magenta);
 }
 
-/* You're in the field and can type: a magenta border and caret, no glow. */
-.field:focus-within {
-  border-color: var(--magenta);
-}
 
 /* While the field is empty, a thicker magenta bar blinks at the start of it, waiting for you to type.
    Once you type, the normal caret (also magenta) takes over. */
