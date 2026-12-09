@@ -96,7 +96,7 @@
   - [x] `oneWallPosts` Firestore rules written; falls back to this-browser-only saving until deployed (`?local` forces it)
   - [x] Card on the root index (12)
   - [x] Syntax and layout math checked in Node
-  - [ ] Deploy Firestore rules so the wall is shared
+  - [x] Deploy Firestore rules so the wall is shared (2026-12-09; this also put the Triads, Human Nature and 100 rules live)
   - [x] Restyled to the user's mockups (same day): white, Inter, #C9296A, magenta arrow cursor, logo "One Wall / at a time", prompt centered on top
   - [x] Home cards: white, rounded, soft shadow; "🔥 Shares · Posts" (flame = most posts in 24h); share button on each card
   - [x] Click anywhere → composer there; second click on the same spot closes it; "+" → image / mic / GIF column
@@ -108,12 +108,25 @@
   - [x] Text field 280px, 8px corners (no magnifier)
   - [x] Prompts are the user's three (love, trust issues, last ex)
   - [x] User tried it locally (Chrome); vertical-text bug from the zero-width wall layer found and fixed
-  - [ ] Decide on the GIPHY key: commit it (allow in `.gitleaksignore`) or keep it local — `giphy-config.js` is uncommitted, so GIFs don't work on the live site yet
+  - [x] GIPHY key committed (`giphy-config.js`, 2026-12-09, with `BOUNCER_SKIP=1`); GIF search works live
   - [ ] Record audio on a phone; try pinch zoom on touch
   - [x] Portfolio post: six-hq.com/itp/semester-3/shared-minds/12-one-wall (portfolio `content/itp/semester-3/shared-minds/12-one-wall.md`): brief from Notion, the sprint statement, three upright sketches, five mockups, what it does, how it works, what's hand-waved, thumb, `live:` link; old `12-proof-of-concept` URL redirects
   - [x] First people's posts (15 posts, 6 comments, saved in the user's browser at `[::]:8003`) exported and backed up to `backup/sixbythree/shared-mindsF26/one-wall/2026-12-02-posts.json` (kept out of the public repo)
-  - [ ] Load those 15 posts onto the shared wall once the rules are deployed
+  - [x] Loaded those 15 posts, 6 comments and 1 like onto the shared wall (2026-12-09; ids `playtest-*`, dated 2026-12-09 because the rules stamp server time)
   - [ ] Screenshots of the built wall for the portfolio post
+  - [x] No overlapping posts (2026-12-09): the wall lays out oldest first and moves any overlapping post to the nearest open space; a new post is measured (picture included) and saved at the nearest open spot to the click
+  - [ ] Push the overlap fix (committed `b4992fe`, not pushed: the user deploys)
+  - [ ] Try posting on top of an existing post on the live wall (posting wasn't tested: test posts can't be deleted)
+
+- [ ] 13 Reactions (A13), due 2026-12-09
+  - [x] Playtest notes (`a12_one_wall/one-wall-playtest.svg`, 12/2/26, five testers) on the portfolio post with a per-tester list; User 1 is Raven
+  - [x] Brief word for word from Notion
+  - [x] Presentation: 13-slide One Wall deck in the app's look, six-hq.com/itp/semester-3/shared-minds/14-final-project-deck (portfolio `itp/semester-3/shared-minds/14-final-project-deck.html`); feedback slide without names; sign-in with social accounts under What comes next
+  - [ ] The user's own reflection on the reactions
+
+- [ ] 14 Final Project (A14), due 2026-12-09
+  - [x] Brief word for word from Notion; `deck:` and `live:` links on the post
+  - [ ] Writeup (what, why, how, link, code), demo video, real Arrange-by-meaning screenshot for slide 9
 
 ## In progress
 - [ ] 03 100 (A05), draft started 2026-10-26 in `a05_100/`

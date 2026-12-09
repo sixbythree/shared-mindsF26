@@ -1,6 +1,6 @@
 # Session Handoff — Shared Minds (NYU ITP, Fall 2026)
 
-_Last updated: 2026-12-02_
+_Last updated: 2026-12-09_
 
 ## What this repo is
 Weekly assignments for the Shared Minds class, published as a static site on GitHub Pages (`index.html` at the root links to each project). Shared backend: Firebase project `shared-mindsf26` (Firestore, rules in `firestore.rules`) and the ITP/IMA Replicate proxy (`https://itp-ima-replicate-proxy.web.app/api/create_n_get`).
@@ -16,23 +16,26 @@ Weekly assignments for the Shared Minds class, published as a static site on Git
 | 06 | `a07_spatial/` | Built 2026-10-28: Decisions (see below). Live: https://sixbythree.github.io/shared-mindsF26/a07_spatial/ |
 | 07 | `a08_human_nature/` | Built 2026-11-03: Human Nature (see below). Live: https://sixbythree.github.io/shared-mindsF26/a08_human_nature/ |
 | 09 | `a10_/` | 2026-11-18: notes only (Level). Post written; manifesto and Colab notebook still to come |
-| 12 | `a12_one_wall/` | Prototype 2026-12-02, restyled to the user's mockups: One Wall, final project (see below). A11 skipped |
+| 12 | `a12_one_wall/` | Final project, live and shared since 2026-12-09: One Wall (see below). Live: https://sixbythree.github.io/shared-mindsF26/a12_one_wall/. A11 skipped |
 | 08 | `a09_gray_point/` | Built 2026-11-13: Gray Point (see below). Live: https://sixbythree.github.io/shared-mindsF26/a09_gray_point/ |
 
 ## A12 One Wall (current focus)
 - Final project. Name **One Wall**, tagline "One Wall at a time". From the user's MoMA x Anthropic sprint statement: instead of prompting AI, a prompt hangs on a wall and people respond with words, pictures, GIFs and short voice notes.
 - **Design is the user's mockups**: pure white, Inter, magenta `#C9296A` (sampled from their Post button), magenta arrow cursor (SVG data-URL `--cursor`), logo "One Wall / at a time" top-left, prompt centered on top. My first take (serif, wobbly outlines, off-white) was replaced.
-- Files (no build): `index.html`; `style.css`; `script.js` (routing `#wall/<id>`, home cards, endless wall + zoom/pan, composer, type-to-post, GIFs, posting, likes, viewer + comments, sharing, By meaning); `store.js` (Firestore `oneWallPosts` + `comments`, `oneWallWalls` share counts; falls back to localStorage `one-wall-posts-v1` / `-comments-v1` / `-walls-v1`, or `?local`); `media.js` (image → 256px JPEG; voice ≤20s, 48 peaks); `prompts.js` (the user's three walls: love, trust, ex); `giphy-config.js` (**uncommitted**, holds the user's GIPHY key; the secret scan flags it). Firebase config loaded from `../nano_banana_2/firebase-config.js`.
+- Files (no build): `index.html`; `style.css`; `script.js` (routing `#wall/<id>`, home cards, endless wall + zoom/pan, composer, type-to-post, GIFs, posting, likes, viewer + comments, sharing, By meaning); `store.js` (Firestore `oneWallPosts` + `comments`, `oneWallWalls` share counts; falls back to localStorage `one-wall-posts-v1` / `-comments-v1` / `-walls-v1`, or `?local`); `media.js` (image → 256px JPEG; voice ≤20s, 48 peaks); `prompts.js` (the user's three walls: love, trust, ex); `giphy-config.js` (the user's GIPHY key, committed 2026-12-09 with `BOUNCER_SKIP=1`; the secret scan flags it). Firebase config loaded from `../nano_banana_2/firebase-config.js`.
 - **Endless wall**: positions are in "screens" from the first screen (0–1 = the window you land on, min 1024 × 700), so posts keep their place; anything beyond continues outward. `#notes` is a zero-size layer moved with `translate/scale` (`state.view`); notes need `width: max-content; max-width: 310px` because of that (otherwise text wraps per letter). Zoom 0.12–2.5× with wheel/trackpad pinch/Safari gesture events/touch pinch, drag to pan (press without moving = click), Reset view button.
-- Composer: click → opens there (second click on the same spot closes); typing anywhere → opens under the mouse or nearest open space (`findOpenSpot` spiral, 14px gap), keeps the letter; Esc closes. `+` → image / mic / GIF; GIF panel has its own search box (debounced 350ms, trending when empty). New posts light up (`.fresh`), wall glides to them if out of view.
+- Composer: click → opens there (second click on the same spot closes); typing anywhere → opens under the mouse or nearest open space (`findOpenSpot` → `nearestFree` spiral, 14px gap), keeps the letter; Esc closes. `+` → image / mic / GIF; GIF panel has its own search box (debounced 350ms, trending when empty). New posts light up (`.fresh`), wall glides to them if out of view.
 - Posts: frameless; text size shrinks with length (13px → 7.5px) and long ones tilt; hover ♡ and comment with counts; likes per browser in localStorage `one-wall-liked`. Viewer: picture/GIF, words, voice player, likes, comments.
 - Home: white cards, "🔥 Shares · Posts" (compact k/M), 🔥 = most posts in the last 24h; share button on each card and by the prompt (share sheet or copy link, counts a share).
 - By meaning: `multilingual-e5-large` via the Replicate proxy, PCA to 2D on the first screen; needs 3+ written answers.
-- Firestore rules for `oneWallPosts` (+ `comments`) and `oneWallWalls` are in `firestore.rules`, **not deployed** (deploying also switches on the undeployed Triads and Human Nature rules). The page says "Saved in this browser only" until then.
+- Firestore rules **deployed 2026-12-09** (whole `firestore.rules`, so Triads, Human Nature and 100 rules went live too). The wall is shared. Posts can't be moved or deleted by the rules: remove one in the Firebase console.
+- **No overlaps**: `layoutWall()` places posts oldest first and moves any that would overlap an earlier one to the nearest open space (`state.layout`); re-runs when a picture loads. On Post, `measurePost()` builds the note in a hidden `#measure` layer and the post is saved at the nearest open spot to the click. Commit `b4992fe`, **not pushed yet**.
+- Playtest posts from 2026-12-02 (15 posts, 6 comments, 1 like) are on the shared wall as `playtest-*`, dated 2026-12-09.
 - Testing: the user runs it with `python3 -m http.server` (from inside `a12_one_wall/`, so it's at `/`). My headless Chrome / local server attempts were blocked by the permission check; logic checked in Node (zoom, open-space search, number format, PCA).
 - `?debug` exposes `window.oneWall`.
 - Portfolio post live: https://www.six-hq.com/itp/semester-3/shared-minds/12-one-wall (source `content/itp/semester-3/shared-minds/12-one-wall.md` in the portfolio; `12-proof-of-concept` redirects). The brief's "View PDF" points at the itpima brief page because the PDF link's Firebase token trips gitleaks.
-- **Portfolio deploys by hand** (`vercel --prod` from `~/GitHub/portfolio`, uncommitted files included), not on push. That folder is on `layout-v2`; master was merged into it 2026-12-02 after a deploy from it dropped A2Z 07's update. Merge master in before any deploy.
+- **Portfolio deploys**: a push to master now deploys production from git (committed files only); `vercel --prod` from `~/GitHub/portfolio` deploys the folder, uncommitted files included. The user deploys themselves. The folder's A2Z work is uncommitted, so a push drops the A2Z 08 deck and `/itp/textual-charades` until it's committed.
+- A13 Reactions post (playtest notes) and the final deck (six-hq.com/itp/semester-3/shared-minds/14-final-project-deck, file `itp/semester-3/shared-minds/14-final-project-deck.html`) are live. A14 writeup, demo video and the user's A13 reflection still to come.
 - People's first posts (15 posts, 6 comments) lived only in the user's browser (localStorage, origin `http://[::]:8003`); exported and saved to `~/GitHub/backup/sixbythree/shared-mindsF26/one-wall/2026-12-02-posts.json`, not committed (other people's answers). Good material for A13 Reactions.
 
 ## A09 Gray Point

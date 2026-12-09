@@ -1,13 +1,13 @@
 # Roadmap — Shared Minds
 
 ## One Wall (A12, final project)
-- Deploy the `oneWallPosts` rules so responses are shared across people
-- Import the 15 posts / 6 comments from the 2026-12-02 browser backup onto the shared wall (same positions)
+- Sign in with social accounts (Google, Apple, Facebook, X, GitHub via Firebase Auth): see your own posts, hear about comments, per-person limits
+- Playtest asks (2026-12-02): a back button and a home that feels like home; cursor change on hover; posts that feel pinned on; less leading questions; people start their own walls and set how long they last; drawing; a 3-post limit; hide "0 shares"; "meet me at x, y" impermanence mode
+- Keep the GIPHY key private with a `/api/giphy` proxy on the portfolio's Vercel (discussed, skipped for now)
 - Moderation for a public wall (report/hide, or a curator queue) and a way to take down your own post
 - Curators hang new prompts (walls) without editing code
 - By meaning for pictures and recordings too (caption or transcribe, then embed)
 - Show what connects responses (lines between close answers, or the walls between far ones)
-- Decide whether clicks should also look for open space (typing does)
 - Font "hands" (three curated faces under an Aa tool), if wanted — discussed, not built
 - Live exhibition mode for a gallery wall (projector view, QR code to post from a phone)
 
@@ -26,7 +26,6 @@
 - Visit other players' farms
 
 ## Triads (A04) follow-ups
-- Deploy the `triadsSets` Firestore rules so saved sets reach the shared wall
 - Update the portfolio post's idea section to say the app uses colors
 - Decide whether the wall is still worth keeping now that sets are just a name and a chord
 
