@@ -145,6 +145,16 @@ svg {
   display: none;
 }
 
+/* Centered when the cards fit, with equal space on both sides; still scrolls when they don't
+   (auto margins, unlike justify-content: center, never push the first card out of reach). */
+.walls > :first-child {
+  margin-left: auto;
+}
+
+.walls > :last-child {
+  margin-right: auto;
+}
+
 .wall-card {
   position: relative;
   flex: 0 0 clamp(260px, 27vw, 400px);
