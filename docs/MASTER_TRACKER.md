@@ -115,14 +115,21 @@
   - [x] Loaded those 15 posts, 6 comments and 1 like onto the shared wall (2026-12-09; ids `playtest-*`, dated 2026-12-09 because the rules stamp server time)
   - [ ] Screenshots of the built wall for the portfolio post
   - [x] No overlapping posts (2026-12-09): the wall lays out oldest first and moves any overlapping post to the nearest open space; a new post is measured (picture included) and saved at the nearest open spot to the click
-  - [ ] Push the overlap fix (committed `b4992fe`, not pushed: the user deploys)
+  - [x] Overlap fix pushed (live)
   - [ ] Try posting on top of an existing post on the live wall (posting wasn't tested: test posts can't be deleted)
+  - [x] Home cards centered with equal space on both sides; still scroll on narrow windows (`4142d79`)
+  - [x] Posting needs a Google sign-in (user decision 2026-12-09): Post asks for it and keeps the draft; "Sign in" / "Name · Sign out" top right; authorship in private `oneWallOwners` (only the author can read), posts stay anonymous; rules deployed after the user pushed the code; an unsigned write is refused (403)
+  - [ ] Try a real signed-in post on the live wall (Google popup not testable here)
+  - [ ] Decide whether likes and comments need a sign-in too
+  - [x] Arrange by meaning shows what it's doing: line under the prompt with a pulsing dot while reading, posts breathe, then a line that fades (`0bd8e5a`)
 
 - [ ] 13 Reactions (A13), due 2026-12-09
   - [x] Playtest notes (`a12_one_wall/one-wall-playtest.svg`, 12/2/26, five testers) on the portfolio post with a per-tester list; User 1 is Raven
   - [x] Brief word for word from Notion
   - [x] Presentation: 13-slide One Wall deck in the app's look, six-hq.com/itp/semester-3/shared-minds/14-final-project-deck (portfolio `itp/semester-3/shared-minds/14-final-project-deck.html`); feedback slide without names; sign-in with social accounts under What comes next
   - [ ] The user's own reflection on the reactions
+  - [x] Deck edits: slide 8 screenshot only; slide 6 says three walls to start, more later and people's own walls; Connections item on What comes next (idea still being thought through)
+  - [ ] Commit and deploy the deck edits (portfolio, uncommitted; the user deploys)
 
 - [ ] 14 Final Project (A14), due 2026-12-09
   - [x] Brief word for word from Notion; `deck:` and `live:` links on the post
