@@ -1,6 +1,6 @@
 # Session Handoff — Shared Minds (NYU ITP, Fall 2026)
 
-_Last updated: 2026-12-09_
+_Last updated: 2026-12-13_
 
 ## What this repo is
 Weekly assignments for the Shared Minds class, published as a static site on GitHub Pages (`index.html` at the root links to each project). Shared backend: Firebase project `shared-mindsf26` (Firestore, rules in `firestore.rules`) and the ITP/IMA Replicate proxy (`https://itp-ima-replicate-proxy.web.app/api/create_n_get`).
@@ -14,7 +14,7 @@ Weekly assignments for the Shared Minds class, published as a static site on Git
 | 04 | `a05_100/` | Draft 2026-10-26: 100, a social app capped at 100 connections (see below) |
 | 05 | `a06_textual_charades/` | Built 2026-10-21: Textual Charades (see below). Live: https://sixbythree.github.io/shared-mindsF26/a06_textual_charades/ |
 | 06 | `a07_spatial/` | Built 2026-10-28: Decisions (see below). Live: https://sixbythree.github.io/shared-mindsF26/a07_spatial/ |
-| 07 | `a08_human_nature/` | Built 2026-11-03: Human Nature (see below). Live: https://sixbythree.github.io/shared-mindsF26/a08_human_nature/ |
+| 07 | `a08_human_nature/` | Built 2026-11-03: Human Nature (see below). Live: https://sixbythree.github.io/shared-mindsF26/a08_human_nature/. Frozen as submitted; continued for the Winter Show in `~/GitHub/projects/human-nature` |
 | 09 | `a10_/` | 2026-11-18: notes only (Level). Post written; manifesto and Colab notebook still to come |
 | 12 | `a12_one_wall/` | Final project, live and shared since 2026-12-09: One Wall (see below). Live: https://sixbythree.github.io/shared-mindsF26/a12_one_wall/. A11 skipped |
 | 08 | `a09_gray_point/` | Built 2026-11-13: Gray Point (see below). Live: https://sixbythree.github.io/shared-mindsF26/a09_gray_point/ |
@@ -55,6 +55,7 @@ Weekly assignments for the Shared Minds class, published as a static site on Git
 - The HW 9 PDF stays local (ignored).
 
 ## A08 Human Nature
+- **Continued for the ITP Winter Show 2026 (2026-12-13)** in its own repo, `~/GitHub/projects/human-nature` → https://github.com/sixbythree/human-nature, live at https://sixbythree.github.io/human-nature/. This folder stays as submitted; don't develop it here.
 - No-build page: `index.html`, `style.css`, `script.js` (field, render loop, keyboard fallback), `plants.js` (species, growth rules, drawing), `gestures.js` (webcam + ml5 1.4.0, loaded only when the camera starts).
 - ml5 without p5: `ml5.bodyPose()` / `ml5.handPose()` return promises and must be awaited. bodyPose is MoveNet SINGLEPOSE_LIGHTNING; handPose is `lite`, 2 hands. Positions are mirrored by hand (no `flipped`), with distances corrected for the camera's aspect ratio.
 - Gestures: O over the head (held 0.35s) = sun; back of an open hand toward the camera, held 0.3s = rain (palm vs back from handedness, taken from the nearest body wrist when possible, plus knuckle order); one arm up fast = throw seeds; shake an OK sign = sow (seeds fall below the hand while shaking; the arm-swing throw was removed); one flat hand down fast = chop, from body or hand tracking (cuts off rain that just started); fist (3+ fingers curled) = drag the view (smoothed palm, dead zone, the view eases to `camTarget` and glides on release); pinch = the OK sign (thumb meets the index *tip*, middle finger out) held still 0.3s = select a plant and open its card, pinch again to close; a chop cuts only the selected plant (nothing selected = a hint, no cut). Thresholds are in `TUNING` at the top of `gestures.js`, calibrated on real handPose output from sample photos.

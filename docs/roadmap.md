@@ -20,11 +20,7 @@
 - Try a color run from the start (the notes ask about black and white vs. color and saturation)
 
 ## Human Nature (A08) follow-ups
-- Play-test with a real body on camera; tune the O, flutter, throw and chop thresholds (`TUNING` in `gestures.js`)
-- Seasons or a day/night cycle so the field changes over a longer session
-- A shared field in Firestore so several people tend the same plants
-- A sun that lingers after the O drops (holding arms up is tiring; seen in the play recording)
-- Visit other players' farms
+Moved to the Winter Show repo on 2026-12-13: see `docs/roadmap.md` in `~/GitHub/projects/human-nature`.
 
 ## Triads (A04) follow-ups
 - Update the portfolio post's idea section to say the app uses colors

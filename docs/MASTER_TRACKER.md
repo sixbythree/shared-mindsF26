@@ -58,6 +58,8 @@
   - [x] Keyboard and mouse fallback; field saved in the browser; `?speed=` for demos
   - [x] Card on the root index (07)
   - [x] Play-tested on a real camera (user recording); gameplay clip in the post
+  - [x] Moved to its own repo for the Winter Show (2026-12-13): `~/GitHub/projects/human-nature`, sixbythree/human-nature, GitHub Pages at sixbythree.github.io/human-nature; this folder frozen
+  - [ ] Winter Show application submitted (drafted 2026-12-13; tracked in the human-nature repo)
   - [x] Farm game: picking, seed bag and picker, market, four new farm locations, Google sign-in saving
   - [ ] Deploy `firestore.rules` so signed-in farms save to Firestore
 
