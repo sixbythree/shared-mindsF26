@@ -136,7 +136,8 @@
 
 - [ ] 14 Final Project (A14), due 2026-12-09
   - [x] Brief word for word from Notion; `deck:` and `live:` links on the post
-  - [ ] Writeup (what, why, how, link, code), demo video, real Arrange-by-meaning screenshot for slide 9
+  - [x] Writeup (2026-12-14, portfolio c0de913, live on six-hq.com): what, why, demo screens, how it works, what user testing changed, what comes next, code (GitHub folder link); the user added walls-as-original-social-media and the three wall types
+  - [ ] Demo video and real screen grabs (placeholder comment in the post's Demo section); real Arrange-by-meaning screenshot for deck slide 9
 
 ## In progress
 - [ ] 03 100 (A05), draft started 2026-10-26 in `a05_100/`

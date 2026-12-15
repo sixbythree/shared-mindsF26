@@ -1,6 +1,6 @@
 # Session Handoff — Shared Minds (NYU ITP, Fall 2026)
 
-_Last updated: 2026-12-13_
+_Last updated: 2026-12-14_
 
 ## What this repo is
 Weekly assignments for the Shared Minds class, published as a static site on GitHub Pages (`index.html` at the root links to each project). Shared backend: Firebase project `shared-mindsf26` (Firestore, rules in `firestore.rules`) and the ITP/IMA Replicate proxy (`https://itp-ima-replicate-proxy.web.app/api/create_n_get`).
@@ -39,7 +39,7 @@ Weekly assignments for the Shared Minds class, published as a static site on Git
 - `?debug` exposes `window.oneWall`.
 - Portfolio post live: https://www.six-hq.com/itp/semester-3/shared-minds/12-one-wall (source `content/itp/semester-3/shared-minds/12-one-wall.md` in the portfolio; `12-proof-of-concept` redirects). The brief's "View PDF" points at the itpima brief page because the PDF link's Firebase token trips gitleaks.
 - **Portfolio deploys**: a push to master now deploys production from git (committed files only); `vercel --prod` from `~/GitHub/portfolio` deploys the folder, uncommitted files included. The user deploys themselves. The folder's A2Z work is uncommitted, so a push drops the A2Z 08 deck and `/itp/textual-charades` until it's committed.
-- A13 Reactions post (playtest notes) and the final deck (six-hq.com/itp/semester-3/shared-minds/14-final-project-deck, file `itp/semester-3/shared-minds/14-final-project-deck.html`) are live. A14 writeup, demo video and the user's A13 reflection still to come.
+- A13 Reactions post (playtest notes) and the final deck (six-hq.com/itp/semester-3/shared-minds/14-final-project-deck, file `itp/semester-3/shared-minds/14-final-project-deck.html`) are live. A14 writeup live (2026-12-14): six-hq.com/itp/semester-3/shared-minds/14-final-project. Demo video, real screen grabs and the user's A13 reflection still to come.
 - People's first posts (15 posts, 6 comments) lived only in the user's browser (localStorage, origin `http://[::]:8003`); exported and saved to `~/GitHub/backup/sixbythree/shared-mindsF26/one-wall/2026-12-02-posts.json`, not committed (other people's answers). Good material for A13 Reactions.
 
 ## A09 Gray Point
